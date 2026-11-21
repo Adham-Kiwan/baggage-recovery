@@ -36,20 +36,20 @@ Owner: Adham Kiwan. Only SkyBook sessions edit this file. Format: see `docs/prog
   - Notes: done 2026-11-21. `Data/Seed/DemoDataSeeder.cs` per `docs/demo-data.md`; keys: flight number, email, booking ref, tag; seeded bags publish `BagCheckedIn`. Restart → no duplicates (verified).
 
 ## M3 · Lost-bag workflow
-- [ ] **SB-08** Lost bag report entity + status history · deps: SB-06
+- [~] (2026-11-21) **SB-08** Lost bag report entity + status history · deps: SB-06
   - Accept: `LostBagReport` (+ `ReportStatusHistory`) entities and migration; status uses `LostReportStatus` from Contracts.
-- [ ] **SB-09** Report a lost bag → `LostBagReported` / edit → `LostBagReportUpdated` · deps: SB-08
+- [~] (2026-11-21) **SB-09** Report a lost bag → `LostBagReported` / edit → `LostBagReportUpdated` · deps: SB-08
   - Accept: a passenger picks one of their checked bags, fills in description/brand/last seen/contact; one open report per bag;
     editing is allowed while the status is before `Verified`; each action publishes the right message.
-- [ ] **SB-10** Cancel report → `LostBagReportCancelled` · deps: SB-09, SH-10
+- [~] (2026-11-21) **SB-10** Cancel report → `LostBagReportCancelled` · deps: SB-09, SH-10
   - Accept: the passenger can cancel while the status is before `Paid`; status Cancelled; message published.
-- [ ] **SB-11** Report tracking page (timeline) · deps: SB-08
+- [~] (2026-11-21) **SB-11** Report tracking page (timeline) · deps: SB-08
   - Accept: "Lost Bags" list + detail page showing the status timeline (from history), current status badge, and next-step hint.
   - Notes: replace the M2 placeholder `LostBagsController`/`Views/LostBags/Index.cshtml`.
-- [ ] **SB-12** Consume `LostReportStatusChanged` · deps: SB-08
+- [~] (2026-11-21) **SB-12** Consume `LostReportStatusChanged` · deps: SB-08
   - Accept: the handler updates the status + adds history (ignores unknown report ids by logging a warning, without throwing forever);
     tested by publishing from the RabbitMQ UI.
-- [ ] **SB-13** SignalR `PassengerHub` live updates · deps: SB-11, SB-12
+- [~] (2026-11-21) **SB-13** SignalR `PassengerHub` live updates · deps: SB-11, SB-12
   - Accept: a status change pushes a toast + refreshes the timeline without reload, only to the report owner (group per user id).
 
 ## M4 · Verification, payment, delivery
