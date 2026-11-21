@@ -34,6 +34,8 @@ bld/
 [Oo]bj/
 [Ll]og/
 [Ll]ogs/
+# ...but the Claude workflow session logs ARE shared state between laptops (SH-17).
+!docs/progress/log/
 
 # Visual Studio 2015/2017 cache/options directory
 .vs/
