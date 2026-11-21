@@ -9,6 +9,12 @@ namespace SkyBook.Web.Services;
 /// </summary>
 public interface ILostBagReportService
 {
+    /// <summary>"Lost Bags": the passenger's reports, newest first.</summary>
+    Task<List<LostBagReportSummaryViewModel>> GetMyReportsAsync(string userId, CancellationToken ct = default);
+
+    /// <summary>The tracking page of one of the passenger's reports, or null (not found / not theirs).</summary>
+    Task<LostBagReportDetailsViewModel?> GetMyReportAsync(Guid reportId, string userId, CancellationToken ct = default);
+
     /// <summary>The passenger's checked bags, each with whether it can be reported lost right now.</summary>
     Task<List<ReportableBagViewModel>> GetReportableBagsAsync(string userId, CancellationToken ct = default);
 

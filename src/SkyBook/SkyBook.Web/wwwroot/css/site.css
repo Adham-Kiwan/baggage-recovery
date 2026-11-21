@@ -69,3 +69,18 @@ body { background-color: #f5f7fb; }
 
 /* Hide empty validation summaries (no errors yet) so they don't render as an empty red alert. */
 .validation-summary-valid { display: none; }
+
+/* ---- Lost-bag report timeline (SB-11) ---- */
+.report-timeline { position: relative; }
+.report-timeline::before {
+  content: ""; position: absolute; left: 15px; top: 4px; bottom: 4px; width: 2px; background: var(--bs-border-color);
+}
+.report-timeline-item { position: relative; padding-left: 2.75rem; padding-bottom: 1.25rem; }
+.report-timeline-item:last-child { padding-bottom: 0; }
+.report-timeline-dot {
+  position: absolute; left: 0; top: 0; width: 32px; height: 32px; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center; font-size: .9rem;
+}
+/* A live (SignalR) entry briefly highlights so the passenger notices it. */
+.report-timeline-item.is-new { animation: timeline-flash 2.5s ease-out; }
+@keyframes timeline-flash { from { background-color: var(--app-brand-light); } to { background-color: transparent; } }

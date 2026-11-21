@@ -15,8 +15,9 @@ public class LostBagsController(ILostBagReportService reportService) : Controlle
 {
     private string UserId => User.FindFirstValue(ClaimTypes.NameIdentifier)!;
 
-    /// <summary>"Lost Bags" list (SB-11).</summary>
-    public IActionResult Index() => View();
+    /// <summary>"Lost Bags": the passenger's reports (SB-11).</summary>
+    public async Task<IActionResult> Index(CancellationToken ct) =>
+        View(await reportService.GetMyReportsAsync(UserId, ct));
 
     /// <summary>
     /// Step 1 (no bagId): choose which checked bag is missing. Step 2 (bagId): the report form, pre-filled from check-in.
@@ -104,6 +105,10 @@ public class LostBagsController(ILostBagReportService reportService) : Controlle
         return RedirectToAction(nameof(Details), new { id = form.ReportId });
     }
 
-    /// <summary>Report tracking page (SB-11).</summary>
-    public IActionResult Details(Guid id) => RedirectToAction(nameof(Index));
+    /// <summary>Report tracking page: status badge, next-step hint, timeline (SB-11), updated live by SignalR (SB-13).</summary>
+    public async Task<IActionResult> Details(Guid id, CancellationToken ct)
+    {
+        var report = await reportService.GetMyReportAsync(id, UserId, ct);
+        return report is null ? NotFound() : View(report); // someone else's report id also gives 404
+    }
 }

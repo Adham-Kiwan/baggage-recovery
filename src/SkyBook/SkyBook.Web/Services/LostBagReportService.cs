@@ -15,6 +15,70 @@ public class LostBagReportService(
     IOutbox outbox,
     ILogger<LostBagReportService> logger) : ILostBagReportService
 {
+    // ------------------------------------------------------------------ SB-11: list + tracking page
+
+    public async Task<List<LostBagReportSummaryViewModel>> GetMyReportsAsync(string userId, CancellationToken ct = default)
+    {
+        var list = await reports.ListForUserAsync(userId, ct);
+        return list.Select(r =>
+        {
+            var flight = r.CheckedBag!.Booking!.Flight!;
+            return new LostBagReportSummaryViewModel
+            {
+                ReportId = r.Id,
+                TagNumber = r.CheckedBag.TagNumber,
+                BagType = r.BagType,
+                Color = r.Color,
+                FlightNumber = flight.FlightNumber,
+                Route = $"{flight.Origin} → {flight.Destination}",
+                Status = r.Status,
+                CreatedAtUtc = r.CreatedAtUtc,
+                UpdatedAtUtc = r.UpdatedAtUtc
+            };
+        }).ToList();
+    }
+
+    public async Task<LostBagReportDetailsViewModel?> GetMyReportAsync(Guid reportId, string userId, CancellationToken ct = default)
+    {
+        var r = await reports.GetForUserAsync(reportId, userId, ct);
+        if (r is null) return null;
+
+        var flight = r.CheckedBag!.Booking!.Flight!;
+        return new LostBagReportDetailsViewModel
+        {
+            ReportId = r.Id,
+            TagNumber = r.CheckedBag.TagNumber,
+            BagType = r.BagType,
+            Color = r.Color,
+            Brand = r.Brand,
+            Description = r.Description,
+            LastSeenLocation = r.LastSeenLocation,
+            ContactPhone = r.ContactPhone,
+            ContactEmail = r.User?.Email ?? "",
+            FlightNumber = flight.FlightNumber,
+            Route = $"{flight.Origin} → {flight.Destination}",
+            FlightDepartureUtc = flight.DepartureUtc,
+            Status = r.Status,
+            CreatedAtUtc = r.CreatedAtUtc,
+            UpdatedAtUtc = r.UpdatedAtUtc,
+            CancelledAtUtc = r.CancelledAtUtc,
+            // Newest first: the latest news is what the passenger looks for (live entries are added at the top too).
+            Timeline = r.History
+                .OrderByDescending(h => h.ChangedAtUtc).ThenByDescending(h => h.Id)
+                .Select(h => new ReportTimelineEntryViewModel
+                {
+                    Status = h.Status,
+                    Note = h.Note,
+                    ChangedBy = h.ChangedBy,
+                    Source = h.Source,
+                    ChangedAtUtc = h.ChangedAtUtc
+                }).ToList(),
+            CanEdit = LostReportRules.CanEdit(r.Status),
+            CanCancel = LostReportRules.CanCancel(r.Status),
+            Cancel = new CancelLostBagReportViewModel { ReportId = r.Id }
+        };
+    }
+
     // ------------------------------------------------------------------ SB-09: report a lost bag
 
     public async Task<List<ReportableBagViewModel>> GetReportableBagsAsync(string userId, CancellationToken ct = default)
