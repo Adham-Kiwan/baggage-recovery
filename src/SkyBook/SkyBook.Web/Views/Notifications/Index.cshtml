@@ -1,0 +1,10 @@
+@model SkyBook.Web.Models.ViewModels.NotificationsPageViewModel
+@{
+    ViewData["Title"] = "Notifications";
+}
+@* data-live-url: after a live push, passenger-live.js re-fetches the list so new notifications appear without reload. *@
+<div id="notifications-page" data-live-url="@Url.Action("List")">
+    <div id="notifications-live">
+        <partial name="_NotificationList" model="Model" />
+    </div>
+</div>

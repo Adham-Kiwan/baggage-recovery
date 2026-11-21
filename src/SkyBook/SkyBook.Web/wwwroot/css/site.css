@@ -94,3 +94,6 @@ body.fakepay { background-color: #f3f1fb; }
 .fakepay-btn { background-color: #5b2be0; border-color: #5b2be0; color: #fff; }
 .fakepay-btn:hover, .fakepay-btn:focus, .fakepay-btn:disabled { background-color: #4720b8; border-color: #4720b8; color: #fff; }
 .fakepay-testcards { background-color: #f3f1fb; }
+
+/* ---- Notifications (SB-18) ---- */
+.notification-unread { background-color: var(--app-brand-light); }

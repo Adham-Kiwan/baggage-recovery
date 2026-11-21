@@ -19,12 +19,14 @@
         showToast(n);
         updateListRow(n);
         if (isReportPage(n.reportId)) refreshReportPage();
+        refreshNotificationsPage();
         refreshBell();
     });
 
     // Pushes sent while we were disconnected are lost, so catch up from the server after a reconnect.
     connection.onreconnected(function () {
         refreshReportPage();
+        refreshNotificationsPage();
         refreshBell();
     });
 
@@ -41,18 +43,20 @@
 
     // ---- report page: re-fetch the live fragment (SB-24) ------------------------------------------------------
 
-    let refreshing = false;
-    let refreshAgain = false;
+    function refreshReportPage() { refreshLive("report-page", "report-live"); }
+    function refreshNotificationsPage() { refreshLive("notifications-page", "notifications-live"); } // SB-18
 
-    async function refreshReportPage() {
-        const page = document.getElementById("report-page");
-        const container = document.getElementById("report-live");
+    const inFlight = {}; // pageId -> { again: bool } while a fetch is running
+
+    async function refreshLive(pageId, containerId) {
+        const page = document.getElementById(pageId);
+        const container = document.getElementById(containerId);
         if (!page || !container || !page.dataset.liveUrl) return;
-        if (refreshing) { refreshAgain = true; return; } // a burst of pushes → at most one extra fetch, always the latest state
-        refreshing = true;
+        if (inFlight[pageId]) { inFlight[pageId].again = true; return; } // a burst of pushes → at most one extra fetch, always the latest state
+        const state = inFlight[pageId] = { again: false };
         try {
             do {
-                refreshAgain = false;
+                state.again = false;
                 const res = await fetch(page.dataset.liveUrl, {
                     headers: { "X-Requested-With": "XMLHttpRequest" },
                     cache: "no-store",
@@ -60,11 +64,11 @@
                 });
                 if (!res.ok) { console.warn("Live refresh failed", res.status); break; }
                 swapKeepingInput(container, await res.text());
-            } while (refreshAgain);
+            } while (state.again);
         } catch (err) {
             console.warn("Live refresh failed", err);
         } finally {
-            refreshing = false;
+            delete inFlight[pageId];
         }
     }
 

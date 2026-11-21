@@ -5,6 +5,10 @@
 <ul class="navbar-nav align-items-sm-center">
 @if (SignInManager.IsSignedIn(User))
 {
+    @if (User.IsInRole("Passenger"))
+    {
+        @await Component.InvokeAsync("NotificationBell")
+    }
     <li class="nav-item">
         <a class="nav-link text-light" asp-area="Identity" asp-page="/Account/Manage/Index" title="Manage your profile">
             <i class="bi bi-person-circle me-1" aria-hidden="true"></i>@User.DisplayName()

@@ -16,7 +16,7 @@ namespace SkyBook.Web.Messaging.Handlers;
 /// </summary>
 public class LostReportStatusChangedHandler(
     ILostBagReportService reportService,
-    IPassengerNotifier notifier,
+    INotificationService notifications,
     ILogger<LostReportStatusChangedHandler> logger) : IMessageHandler<LostReportStatusChanged>
 {
     public async Task HandleAsync(LostReportStatusChanged message, CancellationToken cancellationToken)
@@ -28,7 +28,7 @@ public class LostReportStatusChangedHandler(
             logger.LogInformation("Report {ReportId}: {Previous} -> {NewStatus} (message {MessageId})",
                 message.ReportId, result.PreviousStatus, message.NewStatus, message.MessageId);
             var label = LostReportStatusDisplay.Label(message.NewStatus);
-            notifier.PushAfterCommit(new PassengerAlert(result.OwnerUserId!, message.ReportId, result.TagNumber ?? "",
+            notifications.Notify(new PassengerAlert(result.OwnerUserId!, message.ReportId, result.TagNumber ?? "",
                 message.NewStatus, $"Status: {label}",
                 string.IsNullOrWhiteSpace(message.Note) ? LostReportStatusDisplay.NextStepHint(message.NewStatus) : message.Note.Trim()));
             return;

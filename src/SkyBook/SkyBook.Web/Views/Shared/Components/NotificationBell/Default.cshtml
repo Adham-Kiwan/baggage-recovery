@@ -1,0 +1,9 @@
+@model int
+<li class="nav-item">
+    <a class="nav-link position-relative text-light" id="notification-bell" asp-controller="Notifications" asp-action="Index" asp-area=""
+       data-count-url="@Url.Action("UnreadCount", "Notifications", new { area = "" })" aria-label="Notifications, @Model unread" title="Notifications">
+        <i class="bi bi-bell fs-5" aria-hidden="true"></i>
+        <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger js-unread-count @(Model == 0 ? "d-none" : "")">@(Model > 99 ? "99+" : Model.ToString())</span>
+        <span class="d-md-none ms-1">Notifications</span>
+    </a>
+</li>
