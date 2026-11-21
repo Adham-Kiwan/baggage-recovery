@@ -1,5 +1,134 @@
 # SkyBook session log (newest first)
 
+## 2026-11-21 · M3 Lost-bag workflow (SB-08 … SB-13, + SH-10) · done
+- **Branch:** `feature/skybook-m3` (SH-10 is also on its own `shared/sh-10-lostbagreportcancelled` branch / PR #3, merged into this one).
+- **Changed:**
+  - Domain + data: `Models/Entities/{LostBagReport,ReportStatusHistory}.cs`, `Data/Configurations/{LostBagReport,ReportStatusHistory}Configuration.cs`,
+    migrations `AddLostBagReports` + `AddHistoryEntryKind`, `Data/AfterCommitInterceptor.cs` (SB-13).
+  - Layers: `Repositories/LostBagReportRepository`, `Services/LostBagReportService`, `Services/LostReportRules.cs` (pure status rules),
+    `Services/StatusChangeResult.cs`, `Services/Realtime/PassengerNotifier.cs`, `ServiceResult.NotFound()` (→ 404).
+  - Messaging: `Messaging/Handlers/LostReportStatusChangedHandler.cs`; publishes `LostBagReported`, `LostBagReportUpdated`, `LostBagReportCancelled`.
+  - Real-time: `Hubs/PassengerHub.cs` (mapped at `/hubs/passenger`), `wwwroot/js/passenger-live.js`, toast container + SignalR 8.0.7 (cdnjs, SRI) in `_Layout` for passengers.
+  - UI: `LostBagsController` (replaces the M2 placeholder), views `LostBags/{Index,ChooseBag,Create,Edit,Details,_BagDetailsFields,_BagInfo,_ReportStatusBadge}`,
+    `Helpers/LostReportStatusDisplay.cs` (label/badge/icon/hint), "Report this bag lost" link per bag on the trip page, timeline CSS.
+  - `.claude/launch.json` committed (preview config for the SkyBook dev server).
+- **How to test:**
+  1. `docker compose up -d sqlserver rabbitmq` (keep BagTrace **stopped**: it has no handlers for these messages yet) → `dotnet run --project src/SkyBook/SkyBook.Web`.
+  2. Log in as `passenger@skybook.local` → Lost Bags → Report a lost bag → SB100001 → send. RabbitMQ UI → Queues → `bagtrace.inbox` → Get messages:
+     `LostBagReported`. Edit → `LostBagReportUpdated`. Report SB100002 then Cancel (with a reason) → `LostBagReportCancelled`.
+  3. Keep the SB100001 report page open. RabbitMQ UI → Exchanges → `bagtrace.events` → Publish message: routing key `lostreport.status.changed`,
+     properties `type=LostReportStatusChanged`, `message_id=<new GUID>`, payload
+     `{"reportId":"<id from the URL>","newStatus":"Searching","note":"Checking LHR","changedBy":"Sam","occurredAtUtc":"<now, UTC ISO>"}`.
+     → toast + badge + hint + timeline update without reload. Publish `Verified` → Edit disappears; `Paid` → Cancel disappears.
+  4. Same `message_id` again → Diagnostics shows `Duplicate`. Unknown `reportId` → warning in the log, Consumed. Payload `{bad json` → `skybook.inbox.dlq`.
+     An `occurredAtUtc` older than the last applied change → "Ignored stale" warning, no change.
+  5. A new passenger needs a **departed** flight with a bag: admin creates a flight, passenger books + checks in a bag, then move the flight's
+     departure into the past (admin Edit, or SQL). Ownership: `/LostBags/Details/<another user's report id>` → 404.
+
+### Verification (milestone test, 2026-11-21, local run + Docker; BagTrace stopped)
+| Task | Criterion | How verified | Result |
+|---|---|---|---|
+| SB-08 | Entities + migration, status = `LostReportStatus` | Migrations applied on startup (`__EFMigrationsHistory`); statuses stored as strings; reports/history visible in UI | ✅ |
+| SB-08 | One open report per bag (DB safety net) | Filtered unique index in migration; 3 parallel POSTs for SB100002 → exactly 1 report, 2 friendly errors | ✅ |
+| SB-09 | Pick one of my checked bags, form with description/brand/last seen/contact | Choose-bag page (SB100001/2), pre-filled form (type, colour, description, profile phone); trip-page link | ✅ |
+| SB-09 | Bag must have departed | New passenger's bag before departure: "You can report a bag lost once its flight has departed"; no trip-page link | ✅ |
+| SB-09 | Client + server validation | Short description / bad phone / 52-char brand → client errors, no POST; same data POSTed directly → server errors; colour "Plaid" → "Choose a colour from the list"; POST without antiforgery token → 400 | ✅ |
+| SB-09 | One open report per bag | Chooser shows the reason; direct GET and direct POST refused with the same message | ✅ |
+| SB-09 | `LostBagReported` published | Payload read from `bagtrace.inbox` (ReportId, tag, passenger, flight, `Z` dates, enums as strings); Diagnostics: Published | ✅ |
+| SB-09 | Edit before Verified → `LostBagReportUpdated` | Edit in UI (Submitted and Potential match); payload read from `bagtrace.inbox`; "Details updated" timeline entry | ✅ |
+| SB-09 | Edit refused from Verified | After `Verified`: Edit button removed live; GET `/Edit` → redirect + message; direct POST → "Staff have already verified your bag…" | ✅ |
+| SB-10 | Cancel before Paid → Cancelled + `LostBagReportCancelled` | Cancelled SB100002 with reason in UI; payload (ReportId, Reason) read from `bagtrace.inbox`; bag can be reported again | ✅ |
+| SB-10 | Cancel refused after Paid | After `Paid`: Cancel removed live + lock note; direct POST → "Delivery has already been paid for…" | ✅ |
+| SB-11 | Lost Bags list + detail with timeline, badge, next-step hint | List (2 reports, newest first, empty state seen earlier); detail page with 8-entry timeline; hint changes per status | ✅ |
+| SB-11 | Only my reports | Second passenger: list shows only their report; Details/Edit/Cancel/Create with the other user's ids → 404 | ✅ |
+| SB-11 | Responsive | 375px: list, chooser, create, edit, details, trip page; `scrollWidth == 375` (no horizontal scroll) | ✅ |
+| SB-12 | Updates status + history | `Received`, `Searching`, `Verified`, `AwaitingPayment`, `Paid`, `OutForDelivery`, `Delivered` published by hand → status + rows | ✅ |
+| SB-12 | Unknown ReportId doesn't loop | Random ReportId → `[WRN] Ignored status change … for unknown report`, Diagnostics `Consumed`, DLQ unchanged | ✅ |
+| SB-12 | Duplicate MessageId | Same `message_id` twice → Diagnostics `Duplicate`, page unchanged | ✅ |
+| SB-12 | Invalid JSON | `{"reportId": "oops", …` → Diagnostics `DeadLettered`, message in `skybook.inbox.dlq` | ✅ |
+| SB-12 | Stale / out-of-order | `Searching` (now) then `Rejected` with `occurredAtUtc` 5 min older → "Ignored stale", status stays Searching | ✅ |
+| SB-12 | Final report | Status change for the cancelled report → "it is already Cancelled", ignored | ✅ |
+| SB-13 | Toast + timeline + badge without reload | Report page open: marker variable survived 7 pushes (no reload); toast, badge, hint, new timeline entry; list page badge updates live | ✅ |
+| SB-13 | Only the owner receives it | Second passenger's page open: push for Lina's report → 0 toasts (log: pushed to Lina's user id); push for own report → 1 toast | ✅ |
+| SB-13 | Hub protected | Admin: `POST /hubs/passenger/negotiate` → 403; no SignalR script on admin pages | ✅ |
+| SB-13 | Staff text can't inject HTML | Note `Searching CDG storage <b>now</b>` shows literally in toast and timeline (built with `textContent`) | ✅ |
+| All | Admin role | Admin → `/LostBags` = AccessDenied; Diagnostics lists Published/Consumed/Duplicate/DeadLettered rows | ✅ |
+| All | `docker compose up --build -d skybook sqlserver rabbitmq` | `/health` Healthy (db + rabbitmq), demo passenger login, report page renders, SignalR negotiate 200, live `Delivered` push in the container | ✅ |
+
+**Not verified (and why):**
+- **Real BagTrace consumers / IC-1**: BagTrace has no handlers for `LostBagReported`/`Updated`/`Cancelled` (BT-06…BT-09 not done), so BagTrace stayed stopped and
+  the 7 messages from this test (3× `LostBagReported`, 2× `LostBagReportUpdated`, 1× `LostBagReportCancelled`, 1× `BagCheckedIn`) are **waiting in `bagtrace.inbox`**.
+  If BagTrace is started before BT-07, it will dead-letter them (unknown type). `LostReportStatusChanged` was published by hand, not by BagTrace.
+- **After-commit rollback path** (handler throws → queued push dropped): verified by code review and by the log order on success
+  (applied → pushed → consumed/ack), not by forcing a DB failure at runtime.
+- Status changes were published through the RabbitMQ **management HTTP API** (the same endpoint as the UI's *Publish message* form), not by clicking the UI.
+- The new passenger's flight was moved into the past with SQL (test setup only; an admin can do the same through Flights → Edit).
+
+**Bugs found and fixed during the test:** (1) a "details updated" timeline entry showed the status label ("Submitted") twice → new
+`HistoryEntryKind` column (migration `AddHistoryEntryKind`), shown as "Details updated"; (2) the choose-bag page said "Departed" for future flights → "Departs".
+
+### Defense notes
+- **SB-08**
+  - `LostBagReport.Id` is a Guid generated by SkyBook and is the `ReportId` in every message in both directions: the two apps name the same case
+    without sharing a database (same idea as `CheckedBag.Id` = `BagId`).
+  - "One open report per bag" is enforced twice: the service checks first (friendly message), and a **filtered unique index**
+    (`Status` not Closed/Rejected/Cancelled) stops a race (double click, two tabs). A cancelled report doesn't block a new one.
+  - `ReportStatusHistory` is append-only (an audit trail). The timeline is just a query on it, so it never disagrees with what happened.
+  - `RowVersion` = optimistic concurrency: if a status message and a passenger edit hit the same report at once, the second save fails instead
+    of silently overwriting (passenger gets "please try again"; the handler throws and the library retries).
+- **SB-09 / SB-10 (status rules)**
+  - All rules live in `LostReportRules` (pure, explicit sets): **edit** while Submitted/Received/Searching/PotentialMatch/AwaitingVerification
+    (before staff verify ownership, the description is still useful for matching); **cancel** additionally at Verified/AwaitingPayment (anything
+    before Paid: after payment the courier is involved); **final** = Closed/Rejected/Cancelled. Explicit sets, not `status < Verified`, because the
+    enum order has side exits (ReadyForPickup comes after Paid but isn't paid).
+  - The page uses the same rules to hide buttons, but the service re-checks on every POST, because the status can change between page load
+    and click (tested by POSTing directly after Verified/Paid).
+  - Each action = business change + history row + outbox message in **one SaveChanges** (transactional outbox), so BagTrace can never get
+    a message for a change that wasn't saved, or miss one that was.
+  - Ownership: every method takes the user id and filters on it. Another user's report or bag id → `ServiceResult.NotFound()` → **404, not 403**,
+    so you can't even learn that the id exists.
+- **SB-11**
+  - `LostReportStatusDisplay` (label, badge colour, icon, next-step hint) is used by both the Razor views and the SignalR payload, so a live update
+    looks exactly like a reload.
+  - Newest entry first, because "what's the latest news?" is the passenger's question; live entries are prepended the same way.
+- **SB-12 (idempotent and robust consumer)**
+  - Duplicates are handled by the library's inbox (`InboxMessages` row in the same transaction as the handler's changes), so a redelivered
+    message is acked without running the handler again.
+  - The handler only **throws for failures a retry can fix** (DB down, concurrency conflict). Unknown report, final report, stale message and a
+    forbidden status (`Submitted`) complete normally with a warning: retrying them 3× and dead-lettering would only add noise.
+  - Out-of-order rule: RabbitMQ keeps order within a queue, but retries come back ~10 s later, so an older change can arrive after a newer one.
+    We store BagTrace's `OccurredAtUtc` of the last applied change and drop anything older. We compare **only BagTrace timestamps with each other**,
+    so clock differences between the two apps can't cause false "stale" results. Future timestamps are capped to "now".
+  - No transition table on SkyBook's side: BagTrace owns the workflow (e.g. PotentialMatch → Searching when a match is wrong is legitimate);
+    SkyBook only protects its own invariants (final stays final, Submitted is ours, no going back in time).
+- **SB-13 (SignalR flow)**
+  - Flow: BagTrace message → inbox consumer opens a transaction → handler updates the report and **queues** a push (`IPassengerNotifier`) →
+    library saves + commits → EF raises `TransactionCommitted` → our scoped `AfterCommitInterceptor` sends the queued push through
+    `IHubContext<PassengerHub>` to group `user:{ownerId}` → `passenger-live.js` shows a toast and updates badge/hint/timeline/buttons.
+  - **Why after commit:** pushing inside the handler could show a status that is then rolled back (handler fails → retry), or show it twice.
+    The interceptor drops queued pushes on rollback. Trade-off (accepted): the push itself is best-effort; if it fails or no tab is open,
+    the database is still right and the page shows it on the next load.
+  - **Groups:** in `OnConnectedAsync` the connection joins `user:{Context.UserIdentifier}`, i.e. the NameIdentifier claim from the auth cookie.
+    The browser never says which group it wants, so a passenger can't subscribe to someone else's updates. The hub is `[Authorize(Roles="Passenger")]`
+    and has no client-callable methods (server → browser only).
+  - Client: SignalR JS 8.0.7 from cdnjs pinned with an SRI hash (the browser refuses a modified file), `withAutomaticReconnect()`, and DOM built with
+    `textContent` so a staff note can't inject HTML.
+
+### Design decisions
+- A bag can be reported only **after its flight has departed** (before that it's still at check-in).
+- The contact phone is captured at report time and isn't editable afterwards (`LostBagReportUpdated` has no phone field).
+- Editing with no actual change saves nothing and publishes nothing (no empty update for BagTrace).
+- SH-10 added `LostBagReportCancelled` (D-012).
+
+### Next / open issues
+- **IC-1 becomes runnable once Hassan finishes BT-06 … BT-09** (BagTrace consumers for `BagCheckedIn`, `LostBagReported`/`Updated`/`Cancelled`,
+  and publishing `LostReportStatusChanged`). Merge **PR #3 (SH-10) first**, then this M3 PR.
+- Tell Hassan: 7 messages from this test are waiting in `bagtrace.inbox`, plus the 6 older `BagCheckedIn` in `bagtrace.inbox.dlq` (from M2).
+  Either let BT-07 consume them or reset with `docker compose down -v`. `skybook.inbox.dlq` holds 1 poison message from the invalid-JSON test (safe to purge).
+- New task **SB-24**: the live update removes Edit/Cancel but doesn't re-add them if BagTrace moves a report back to an editable status (a reload does).
+- **SB-23** (MARS savepoint warning) still open: the warning shows on every consumed message.
+- Next SkyBook task: **SB-14** (verification question/answer).
+
 ## 2026-11-21 · M2 Core CRUD (SB-01 … SB-07, + SH-11) · done
 - **Branch:** `feature/skybook-m2` (SH-11 also on its own `shared/sh-11-demo-data` branch/PR, merged into this one).
 - **Changed:**
