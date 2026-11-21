@@ -1,5 +1,7 @@
 using System.Data;
 using System.Security.Cryptography;
+using BaggageRecovery.Contracts.Events.FromSkyBook;
+using BaggageRecovery.Messaging;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using SkyBook.Web.Data;
@@ -13,6 +15,7 @@ public class BookingService(
     IBookingRepository bookings,
     IFlightRepository flights,
     IUnitOfWork unitOfWork,
+    IOutbox outbox,
     ILogger<BookingService> logger) : IBookingService
 {
     // No 0/O/1/I so references are easy to read out loud.
@@ -140,6 +143,78 @@ public class BookingService(
 
         logger.LogInformation("User {UserId} cancelled booking {Reference}", userId, booking.Reference);
         return ServiceResult.Ok();
+    }
+
+    public async Task<ServiceResult<string>> CheckInBagAsync(BagCheckInViewModel form, string userId, CancellationToken ct = default)
+    {
+        // Ownership check is part of the query: another user's booking id simply isn't found.
+        var booking = await bookings.GetForUserAsync(form.BookingId, userId, ct);
+        if (booking is null) return ServiceResult<string>.Fail("Booking not found.");
+
+        var reason = BookingRules.WhyCannotAddBag(booking, DateTime.UtcNow);
+        if (reason is not null) return ServiceResult<string>.Fail(reason);
+
+        if (!BagCheckInViewModel.Colors.Contains(form.Color))
+            return ServiceResult<string>.Fail("Choose a colour from the list.");
+
+        var flight = booking.Flight!;
+        var bag = new CheckedBag
+        {
+            Id = Guid.NewGuid(),
+            BookingId = booking.Id,
+            TagNumber = await NewTagNumberAsync(ct),
+            BagType = form.BagType!.Value,
+            Color = form.Color!,
+            WeightKg = Math.Round(form.WeightKg!.Value, 1),
+            Description = string.IsNullOrWhiteSpace(form.Description) ? null : form.Description.Trim(),
+            CheckedInAtUtc = DateTime.UtcNow
+        };
+        bookings.AddBag(bag);
+
+        // Transactional outbox: the message is only stored here. Both the bag row and the outbox row are written
+        // by the SAME SaveChanges below, so either both exist or neither does. OutboxPublisherService sends it.
+        outbox.Add(new BagCheckedIn
+        {
+            CorrelationId = bag.Id,
+            BagId = bag.Id,
+            TagNumber = bag.TagNumber,
+            PassengerName = booking.User?.FullName ?? "",
+            FlightNumber = flight.FlightNumber,
+            Origin = flight.Origin,
+            Destination = flight.Destination,
+            DepartureUtc = flight.DepartureUtc,
+            BagType = bag.BagType,
+            Color = bag.Color,
+            WeightKg = bag.WeightKg
+        });
+
+        try
+        {
+            await unitOfWork.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException ex)
+        {
+            // Practically only a tag collision between two simultaneous check-ins (unique index).
+            logger.LogWarning(ex, "Bag check-in on booking {BookingId} rejected by the database", booking.Id);
+            return ServiceResult<string>.Fail("The bag could not be checked in. Please try again.");
+        }
+
+        logger.LogInformation("Bag {TagNumber} ({BagId}) checked in on booking {Reference}, flight {FlightNumber}",
+            bag.TagNumber, bag.Id, booking.Reference, flight.FlightNumber);
+        return ServiceResult<string>.Ok(bag.TagNumber);
+    }
+
+    /// <summary>
+    /// "SB" + 6 digits from 200000–999999 (100000–199999 is reserved for seed data, see docs/demo-data.md).
+    /// Random rather than sequential so tags can't be guessed; retried until unused, and the unique index guarantees it.
+    /// </summary>
+    private async Task<string> NewTagNumberAsync(CancellationToken ct)
+    {
+        while (true)
+        {
+            var tag = $"SB{RandomNumberGenerator.GetInt32(200_000, 1_000_000)}";
+            if (!await bookings.TagExistsAsync(tag, ct)) return tag;
+        }
     }
 
     /// <summary>"SKB-" + 6 random characters, retried until unused (the unique index is the final guarantee).</summary>

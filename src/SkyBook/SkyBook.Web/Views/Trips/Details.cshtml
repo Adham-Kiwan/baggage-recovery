@@ -1,4 +1,5 @@
 @model SkyBook.Web.Models.ViewModels.TripDetailsViewModel
+@using SkyBook.Web.Helpers
 @{
     ViewData["Title"] = $"Trip {Model.Reference}";
 }
@@ -68,7 +69,7 @@
                                 <span class="tag-number">@bag.TagNumber</span>
                                 <span class="small text-muted">@bag.WeightKg.ToString("0.0") kg</span>
                             </div>
-                            <div class="small">@bag.Color @bag.BagType</div>
+                            <div class="small">@bag.Color · @EnumDisplay.Humanize(bag.BagType)</div>
                             @if (!string.IsNullOrWhiteSpace(bag.Description))
                             {
                                 <div class="small text-muted">@bag.Description</div>
@@ -79,5 +80,51 @@
                 }
             </div>
         </div>
+
+        @if (Model.CanAddBags)
+        {
+            <div class="card border-0 shadow-sm mt-4">
+                <div class="card-body">
+                    <h2 class="h5">Check in a bag</h2>
+                    <p class="small text-muted">You can check in @Model.BagsRemaining more bag@(Model.BagsRemaining == 1 ? "" : "s") on this booking (max 3). Each bag gets a unique tag.</p>
+                    <form asp-action="CheckInBag" method="post" novalidate>
+                        <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+                        <input type="hidden" asp-for="NewBag.BookingId" />
+                        <div class="row g-3">
+                            <div class="col-12 col-sm-6">
+                                <label asp-for="NewBag.BagType" class="form-label"></label>
+                                <select asp-for="NewBag.BagType" asp-items="EnumDisplay.SelectList<BaggageRecovery.Contracts.BagType>()" class="form-select">
+                                    <option value="">Choose…</option>
+                                </select>
+                                <span asp-validation-for="NewBag.BagType" class="text-danger small"></span>
+                            </div>
+                            <div class="col-12 col-sm-6">
+                                <label asp-for="NewBag.Color" class="form-label"></label>
+                                <select asp-for="NewBag.Color" asp-items="@(new SelectList(SkyBook.Web.Models.ViewModels.BagCheckInViewModel.Colors))" class="form-select">
+                                    <option value="">Choose…</option>
+                                </select>
+                                <span asp-validation-for="NewBag.Color" class="text-danger small"></span>
+                            </div>
+                            <div class="col-12 col-sm-6">
+                                <label asp-for="NewBag.WeightKg" class="form-label"></label>
+                                <input asp-for="NewBag.WeightKg" class="form-control" type="number" step="0.1" min="0.5" max="32" />
+                                <span asp-validation-for="NewBag.WeightKg" class="text-danger small"></span>
+                            </div>
+                            <div class="col-12">
+                                <label asp-for="NewBag.Description" class="form-label"></label>
+                                <textarea asp-for="NewBag.Description" class="form-control" rows="2" maxlength="500"
+                                          placeholder="e.g. Samsonite hard-shell, red ribbon on the handle"></textarea>
+                                <span asp-validation-for="NewBag.Description" class="text-danger small"></span>
+                            </div>
+                        </div>
+                        <button type="submit" class="btn btn-primary mt-3"><i class="bi bi-tag me-1" aria-hidden="true"></i>Check in bag</button>
+                    </form>
+                </div>
+            </div>
+        }
     </div>
 </div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

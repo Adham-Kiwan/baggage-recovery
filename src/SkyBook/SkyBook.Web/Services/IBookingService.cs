@@ -19,4 +19,10 @@ public interface IBookingService
 
     /// <summary>Cancels a booking before departure (only if no bags are checked in yet).</summary>
     Task<ServiceResult> CancelAsync(int bookingId, string userId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Checks in one bag (max 3 per booking, before departure), generates its unique tag and
+    /// publishes BagCheckedIn through the outbox in the same SaveChanges. Returns the tag number.
+    /// </summary>
+    Task<ServiceResult<string>> CheckInBagAsync(BagCheckInViewModel form, string userId, CancellationToken ct = default);
 }
