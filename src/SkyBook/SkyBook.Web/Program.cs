@@ -9,6 +9,7 @@ using SkyBook.Web.Models;
 using SkyBook.Web.Repositories;
 using SkyBook.Web.Services;
 using SkyBook.Web.Services.Identity;
+using SkyBook.Web.Services.Payments;
 using SkyBook.Web.Services.Realtime;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Identity;
@@ -59,6 +60,9 @@ builder.Services.AddScoped<ILostBagReportRepository, LostBagReportRepository>();
 builder.Services.AddScoped<ILostBagReportService, LostBagReportService>();
 builder.Services.AddScoped<IVerificationService, VerificationService>();
 builder.Services.AddScoped<IDeliveryService, DeliveryService>();
+builder.Services.AddScoped<IPaymentRepository, PaymentRepository>();
+builder.Services.AddScoped<IPaymentService, PaymentService>();
+builder.Services.AddScoped<IFakePayGateway, FakePayGateway>();
 builder.Services.AddScoped<IPassengerNotifier, PassengerNotifier>();
 
 // ---- RabbitMQ messaging: outbox publisher + inbox consumer (BackgroundServices) ----

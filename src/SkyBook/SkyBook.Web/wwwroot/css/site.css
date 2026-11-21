@@ -84,3 +84,13 @@ body { background-color: #f5f7fb; }
 /* A live (SignalR) entry briefly highlights so the passenger notices it. */
 .report-timeline-item.is-new { animation: timeline-flash 2.5s ease-out; }
 @keyframes timeline-flash { from { background-color: var(--app-brand-light); } to { background-color: transparent; } }
+
+/* ---- FakePay hosted checkout (SB-16): deliberately NOT SkyBook-branded ---- */
+body.fakepay { background-color: #f3f1fb; }
+.fakepay-container { max-width: 480px; }
+.fakepay-logo { font-weight: 800; font-size: 1.35rem; color: #5b2be0; letter-spacing: .01em; }
+.fakepay-testmode { background-color: #ffe08a; color: #5c4400; }
+.fakepay-card { border-radius: 1rem; }
+.fakepay-btn { background-color: #5b2be0; border-color: #5b2be0; color: #fff; }
+.fakepay-btn:hover, .fakepay-btn:focus, .fakepay-btn:disabled { background-color: #4720b8; border-color: #4720b8; color: #fff; }
+.fakepay-testcards { background-color: #f3f1fb; }

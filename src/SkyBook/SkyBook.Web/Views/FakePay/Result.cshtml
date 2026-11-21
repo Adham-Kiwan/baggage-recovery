@@ -1,0 +1,46 @@
+@model SkyBook.Web.Models.ViewModels.FakePayResultViewModel
+@using SkyBook.Web.Helpers
+@using SkyBook.Web.Models.Entities
+@{
+    Layout = "_FakePayLayout";
+    var ok = Model.Status == PaymentStatus.Succeeded;
+    ViewData["Title"] = ok ? "Payment successful" : "Payment failed";
+}
+<div class="card fakepay-card shadow-sm border-0">
+    <div class="card-body p-4 text-center">
+        @if (ok)
+        {
+            <i class="bi bi-check-circle-fill text-success display-4" aria-hidden="true"></i>
+            <h1 class="h4 mt-2">Payment successful</h1>
+            <p class="text-muted small">SkyBook Airlines has received your payment. The baggage team will arrange the courier.</p>
+        }
+        else
+        {
+            <i class="bi bi-x-circle-fill text-danger display-4" aria-hidden="true"></i>
+            <h1 class="h4 mt-2">Payment failed</h1>
+            <p class="small" role="alert">@Model.FailureReason</p>
+        }
+
+        <dl class="row small text-start mt-3 mb-4">
+            <dt class="col-5">Amount</dt><dd class="col-7">@Money.Format(Model.Amount, Model.Currency)</dd>
+            <dt class="col-5">Transaction</dt><dd class="col-7 font-monospace text-break">@Model.TransactionId</dd>
+            @if (Model.CardLast4 is not null)
+            {
+                <dt class="col-5">Card</dt><dd class="col-7">@Model.CardBrand •••• @Model.CardLast4</dd>
+            }
+            @if (Model.CompletedAtUtc is { } at)
+            {
+                <dt class="col-5">Date</dt><dd class="col-7">@at.ToString("dd MMM yyyy HH:mm") UTC</dd>
+            }
+            <dt class="col-5">Bag</dt><dd class="col-7 tag-number">@Model.TagNumber</dd>
+        </dl>
+
+        @if (Model.CanRetry)
+        {
+            <form asp-action="Retry" asp-route-id="@Model.TransactionId" method="post" class="mb-2">
+                <button type="submit" class="btn fakepay-btn w-100 js-submit-once"><i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i>Try another card</button>
+            </form>
+        }
+        <a asp-controller="LostBags" asp-action="Details" asp-route-id="@Model.ReportId" class="btn btn-outline-secondary w-100">Return to SkyBook</a>
+    </div>
+</div>

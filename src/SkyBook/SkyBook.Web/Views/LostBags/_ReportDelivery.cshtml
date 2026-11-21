@@ -2,7 +2,24 @@
 @using SkyBook.Web.Helpers
 @* SB-15: pickup instructions, or the latest delivery quote with the "Pay for home delivery" form.
    Whether the quote is payable comes from LostReportRules.WhyCannotPay (checked again on every POST). *@
-@if (Model.ShowPickupInstructions)
+@if (Model.Payment is { } paid)
+{
+    <div class="card border-0 shadow-sm mb-4" id="payment-card">
+        <div class="card-body">
+            <h2 class="h5 mb-3"><i class="bi bi-truck me-2 text-brand" aria-hidden="true"></i>Home delivery</h2>
+            <div class="alert alert-success small py-2" role="status">
+                <i class="bi bi-check-circle me-1" aria-hidden="true"></i>Paid @Money.Format(paid.Amount, paid.Currency)
+                @(paid.PaidAtUtc is { } at ? $"on {at:dd MMM yyyy HH:mm} UTC" : "")
+            </div>
+            <dl class="row small mb-0">
+                <dt class="col-5">Deliver to</dt><dd class="col-7 text-break">@paid.DeliveryAddress</dd>
+                <dt class="col-5">Card</dt><dd class="col-7">@paid.CardBrand •••• @paid.CardLast4</dd>
+                <dt class="col-5">Transaction</dt><dd class="col-7 font-monospace text-break">@paid.TransactionId</dd>
+            </dl>
+        </div>
+    </div>
+}
+else if (Model.ShowPickupInstructions)
 {
     <div class="card border-0 shadow-sm mb-4 border-start border-4 border-primary" id="pickup-card">
         <div class="card-body">
@@ -34,7 +51,7 @@ else if (Model.ShowQuote)
 
             @if (q.IsPayable)
             {
-                <form asp-controller="Payments" asp-action="Start" method="post" novalidate data-preserve-input>
+                <form asp-action="PayDelivery" method="post" novalidate data-preserve-input>
                     <input type="hidden" asp-for="DeliveryForm.ReportId" />
                     <input type="hidden" asp-for="DeliveryForm.QuoteId" />
                     <span asp-validation-for="DeliveryForm" class="text-danger small d-block mb-2"></span>

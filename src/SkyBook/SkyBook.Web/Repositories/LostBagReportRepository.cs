@@ -21,6 +21,7 @@ public class LostBagReportRepository(ApplicationDbContext db) : ILostBagReportRe
             .Include(r => r.User)
             .Include(r => r.Verifications)
             .Include(r => r.Quotes)
+            .Include(r => r.Payments)
             .AsSplitQuery() // several child collections: one query each instead of one huge cartesian JOIN
             .FirstOrDefaultAsync(r => r.Id == reportId && r.UserId == userId, ct);
 

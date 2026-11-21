@@ -32,6 +32,12 @@ public class LostBagReport
     public DateTime UpdatedAtUtc { get; set; } = DateTime.UtcNow;
     public DateTime? CancelledAtUtc { get; set; }
 
+    /// <summary>SB-16: when FakePay accepted the delivery payment (SkyBook's own fact). Set = paid, whatever BagTrace sends later.</summary>
+    public DateTime? PaidAtUtc { get; set; }
+
+    /// <summary>SB-16: where the courier brings the bag (copied from the successful payment).</summary>
+    public string? DeliveryAddress { get; set; }
+
     /// <summary>
     /// <c>OccurredAtUtc</c> of the last <c>LostReportStatusChanged</c> we applied. Used to ignore stale (out-of-order)
     /// messages. Only BagTrace timestamps are compared with each other, so clock differences between the apps don't matter.
@@ -48,4 +54,7 @@ public class LostBagReport
 
     /// <summary>SB-15: delivery quotes from BagTrace (the latest unexpired one is payable).</summary>
     public ICollection<DeliveryQuote> Quotes { get; set; } = [];
+
+    /// <summary>SB-16: FakePay attempts (at most one Succeeded, enforced by a filtered unique index).</summary>
+    public ICollection<PaymentTransaction> Payments { get; set; } = [];
 }

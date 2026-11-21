@@ -88,6 +88,16 @@ public class LostBagReportService(
             DestinationAirport = flight.Destination,
             IsPaid = IsPaid(r),
             LatestQuote = BuildLatestQuote(r),
+            Payment = r.Payments.Where(p => p.Status == PaymentStatus.Succeeded).Select(p => new PaymentSummaryViewModel
+            {
+                TransactionId = p.TransactionId,
+                Amount = p.Amount,
+                Currency = p.Currency,
+                CardBrand = p.CardBrand,
+                CardLast4 = p.CardLast4,
+                PaidAtUtc = p.CompletedAtUtc,
+                DeliveryAddress = p.DeliveryAddress
+            }).FirstOrDefault(),
             DeliveryForm = new DeliveryFormViewModel
             {
                 ReportId = r.Id,
@@ -97,7 +107,7 @@ public class LostBagReportService(
         };
     }
 
-    private static bool IsPaid(LostBagReport r) => LostReportRules.PaidStatuses.Contains(r.Status);
+    private static bool IsPaid(LostBagReport r) => r.PaidAtUtc is not null || LostReportRules.PaidStatuses.Contains(r.Status);
 
     private static QuoteViewModel? BuildLatestQuote(LostBagReport r)
     {
@@ -386,11 +396,17 @@ public class LostBagReportService(
             return new ReportMessageResult(ReportMessageOutcome.NotAllowed, report.UserId, report.Status,
                 Detail: "Submitted is SkyBook's own initial status");
 
-        // 3. Final states are final (e.g. the passenger cancelled while this message was in flight).
+        // 3. Paid stays paid: the payment is SkyBook's own fact. A delayed BagTrace message (e.g. AwaitingPayment coming
+        //    back from the retry queue after the passenger paid) must not reopen "pay" or "edit".
+        if (report.PaidAtUtc is not null && LostReportRules.IsBeforePayment(message.NewStatus))
+            return new ReportMessageResult(ReportMessageOutcome.NotAllowed, report.UserId, report.Status,
+                Detail: $"the passenger already paid for delivery, {message.NewStatus} would go back before Paid");
+
+        // 4. Final states are final (e.g. the passenger cancelled while this message was in flight).
         if (LostReportRules.FinalStatuses.Contains(report.Status))
             return new ReportMessageResult(ReportMessageOutcome.ReportIsFinal, report.UserId, report.Status);
 
-        // 4. Out of order: RabbitMQ only orders messages within one queue, and a retried message comes back ~10 s later,
+        // 5. Out of order: RabbitMQ only orders messages within one queue, and a retried message comes back ~10 s later,
         //    so an older change can arrive after a newer one. We compare BagTrace's OccurredAtUtc with the last one we
         //    applied (both stamped by BagTrace's clock) and drop older ones. Equal timestamps are accepted.
         if (report.LastBagTraceStatusAtUtc is { } last && message.OccurredAtUtc < last)

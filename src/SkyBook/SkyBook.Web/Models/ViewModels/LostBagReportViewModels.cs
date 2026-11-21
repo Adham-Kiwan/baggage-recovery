@@ -146,6 +146,9 @@ public class LostBagReportDetailsViewModel : LostBagReportSummaryViewModel
     /// <summary>Delivery has been paid (SkyBook's own fact; then the payment summary replaces the quote).</summary>
     public bool IsPaid { get; init; }
 
+    /// <summary>SB-16: the successful payment (null until paid).</summary>
+    public PaymentSummaryViewModel? Payment { get; init; }
+
     public bool ShowPickupInstructions => Status == BaggageRecovery.Contracts.LostReportStatus.ReadyForPickup;
 
     /// <summary>Show the quote card: there is a quote, it isn't paid, the bag isn't waiting for pickup, the report is open.</summary>

@@ -1,0 +1,66 @@
+@model SkyBook.Web.Models.ViewModels.FakePayCheckoutViewModel
+@using SkyBook.Web.Helpers
+@{
+    Layout = "_FakePayLayout";
+    ViewData["Title"] = "Checkout";
+}
+<div class="card fakepay-card shadow-sm border-0">
+    <div class="card-body p-4">
+        <div class="d-flex justify-content-between align-items-start gap-2 mb-3">
+            <div>
+                <div class="small text-muted">Pay to</div>
+                <div class="fw-semibold"><i class="bi bi-airplane-engines-fill me-1 text-brand" aria-hidden="true"></i>SkyBook Airlines</div>
+                <div class="small text-muted">Home delivery of bag <span class="tag-number">@Model.TagNumber</span></div>
+            </div>
+            <div class="text-end">
+                <div class="small text-muted">Total</div>
+                <div class="fs-3 fw-bold" id="fakepay-amount">@Money.Format(Model.Amount, Model.Currency)</div>
+            </div>
+        </div>
+        <div class="small text-muted mb-3 text-break"><i class="bi bi-geo-alt me-1" aria-hidden="true"></i>Deliver to: @Model.DeliveryAddress</div>
+
+        @if (Model.BlockedReason is not null)
+        {
+            <div class="alert alert-warning" role="alert">@Model.BlockedReason</div>
+            <a asp-controller="LostBags" asp-action="Details" asp-route-id="@Model.ReportId" class="btn btn-outline-secondary w-100">Return to SkyBook</a>
+        }
+        else
+        {
+            @* autocomplete cc-* lets the browser offer saved cards; the values are only posted to our server once over this form. *@
+            <form asp-action="Checkout" asp-route-id="@Model.TransactionId" method="post" novalidate autocomplete="on">
+                <div class="mb-3">
+                    <label asp-for="Card.CardNumber" class="form-label small"></label>
+                    <input asp-for="Card.CardNumber" class="form-control font-monospace" inputmode="numeric" autocomplete="cc-number"
+                           maxlength="23" placeholder="1234 1234 1234 1234" />
+                    <span asp-validation-for="Card.CardNumber" class="text-danger small"></span>
+                </div>
+                <div class="row g-2 mb-3">
+                    <div class="col-6">
+                        <label asp-for="Card.Expiry" class="form-label small"></label>
+                        <input asp-for="Card.Expiry" class="form-control" inputmode="numeric" autocomplete="cc-exp" maxlength="7" placeholder="MM/YY" />
+                        <span asp-validation-for="Card.Expiry" class="text-danger small"></span>
+                    </div>
+                    <div class="col-6">
+                        <label asp-for="Card.Cvc" class="form-label small"></label>
+                        <input asp-for="Card.Cvc" class="form-control" inputmode="numeric" autocomplete="cc-csc" maxlength="3" placeholder="123" />
+                        <span asp-validation-for="Card.Cvc" class="text-danger small"></span>
+                    </div>
+                </div>
+                <button type="submit" class="btn fakepay-btn w-100 js-submit-once">
+                    <i class="bi bi-lock-fill me-1" aria-hidden="true"></i>Pay @Money.Format(Model.Amount, Model.Currency)
+                </button>
+            </form>
+            <a asp-controller="LostBags" asp-action="Details" asp-route-id="@Model.ReportId" class="d-block text-center small mt-3">Cancel and return to SkyBook</a>
+
+            <div class="fakepay-testcards small mt-4 p-3 rounded">
+                <div class="fw-semibold mb-1"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>Test cards (any future expiry, any 3-digit CVC)</div>
+                <div><span class="font-monospace">4242 4242 4242 4242</span> → payment succeeds</div>
+                <div><span class="font-monospace">4000 0000 0000 0002</span> → card declined</div>
+            </div>
+        }
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

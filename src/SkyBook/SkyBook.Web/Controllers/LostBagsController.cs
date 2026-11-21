@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SkyBook.Web.Models.ViewModels;
 using SkyBook.Web.Services;
+using SkyBook.Web.Services.Payments;
 
 namespace SkyBook.Web.Controllers;
 
@@ -11,7 +12,10 @@ namespace SkyBook.Web.Controllers;
 /// <see cref="ILostBagReportService"/>, which receives the current user id so a passenger only ever sees their own reports.
 /// </summary>
 [Authorize(Roles = "Passenger")]
-public class LostBagsController(ILostBagReportService reportService, IVerificationService verificationService) : Controller
+public class LostBagsController(
+    ILostBagReportService reportService,
+    IVerificationService verificationService,
+    IPaymentService paymentService) : Controller
 {
     private string UserId => User.FindFirstValue(ClaimTypes.NameIdentifier)!;
 
@@ -141,6 +145,23 @@ public class LostBagsController(ILostBagReportService reportService, IVerificati
             ModelState.AddModelError("AnswerForm", result.Error!);
         }
         return await RedisplayDetailsAsync(form.ReportId, vm => vm.AnswerForm = form, ct);
+    }
+
+    /// <summary>
+    /// SB-15/16: "Pay for home delivery". Validates the address/phone, creates a Pending FakePay transaction (amount from
+    /// the stored quote) and sends the passenger to the FakePay checkout page.
+    /// </summary>
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> PayDelivery([Bind(Prefix = "DeliveryForm")] DeliveryFormViewModel form, CancellationToken ct)
+    {
+        if (ModelState.IsValid)
+        {
+            var result = await paymentService.StartAsync(form, UserId, ct);
+            if (result.IsNotFound) return NotFound();
+            if (result.Succeeded) return RedirectToAction("Checkout", "FakePay", new { id = result.Value });
+            ModelState.AddModelError("DeliveryForm", result.Error!);
+        }
+        return await RedisplayDetailsAsync(form.ReportId, vm => vm.DeliveryForm = form, ct);
     }
 
     /// <summary>Shows the report page again with a posted form and its validation errors (server-side validation).</summary>

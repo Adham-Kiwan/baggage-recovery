@@ -31,3 +31,36 @@
         options.messages.notequalto = options.message;
     });
 })(window.jQuery);
+
+// FakePay card checks (SB-16), mirroring Services/Payments/CardNumber.cs. Client-side only for UX: the server re-checks.
+(function ($) {
+    if (!$ || !$.validator || !$.validator.unobtrusive) return;
+
+    $.validator.addMethod('luhn', function (value) {
+        if (!value) return true;
+        var digits = value.replace(/\D/g, '');
+        if (digits.length < 12 || digits.length > 19) return false;
+        var sum = 0, doubleIt = false;
+        for (var i = digits.length - 1; i >= 0; i--) {
+            var d = +digits[i];
+            if (doubleIt) { d *= 2; if (d > 9) d -= 9; }
+            sum += d;
+            doubleIt = !doubleIt;
+        }
+        return sum % 10 === 0;
+    });
+    $.validator.unobtrusive.adapters.addBool('luhn');
+
+    $.validator.addMethod('cardexpiry', function (value) {
+        if (!value) return true;
+        var m = /^\s*(\d{1,2})\s*\/\s*(\d{2}|\d{4})\s*$/.exec(value);
+        if (!m) return false;
+        var month = +m[1], year = +m[2];
+        if (month < 1 || month > 12) return false;
+        if (m[2].length === 2) year += 2000;
+        var now = new Date();
+        var firstDayAfter = Date.UTC(year, month, 1); // month is 1-based, so this is the 1st of the next month
+        return firstDayAfter > now.getTime() && year <= now.getUTCFullYear() + 20;
+    });
+    $.validator.unobtrusive.adapters.addBool('cardexpiry');
+})(window.jQuery);

@@ -17,6 +17,18 @@ public class QuoteViewModel
     public bool IsPayable => BlockedReason is null;
 }
 
+/// <summary>The successful FakePay payment shown on the report page once delivery is paid (SB-16).</summary>
+public class PaymentSummaryViewModel
+{
+    public string TransactionId { get; init; } = "";
+    public decimal Amount { get; init; }
+    public string Currency { get; init; } = "";
+    public string? CardBrand { get; init; }
+    public string? CardLast4 { get; init; }
+    public DateTime? PaidAtUtc { get; init; }
+    public string DeliveryAddress { get; init; } = "";
+}
+
 /// <summary>
 /// SB-15/16: "Pay for home delivery" form on the report page. It only carries WHERE to deliver: the amount is
 /// never posted, the server takes it from the stored quote.

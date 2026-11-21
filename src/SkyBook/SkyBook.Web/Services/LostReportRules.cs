@@ -37,6 +37,9 @@ public static class LostReportRules
     };
 
     public static bool IsOpen(LostReportStatus status) => !FinalStatuses.Contains(status);
+
+    /// <summary>Statuses that mean "not paid yet". Once SkyBook recorded a payment, BagTrace can't move the report back to one.</summary>
+    public static bool IsBeforePayment(LostReportStatus status) => CancellableStatuses.Contains(status);
     public static bool CanEdit(LostReportStatus status) => EditableStatuses.Contains(status);
     public static bool CanCancel(LostReportStatus status) => CancellableStatuses.Contains(status);
 
@@ -69,7 +72,7 @@ public static class LostReportRules
     {
         if (!CanAnswer(status)) return "This report is closed and can no longer be changed.";
         if (question.IsAnswered) return "You have already answered this question.";
-        return AnswerableQuestion(status, all) == question
+        return AnswerableQuestion(status, all)?.Id == question.Id
             ? null
             : "This question was replaced by a newer one from the baggage team. Please answer the latest question.";
     }
@@ -104,7 +107,7 @@ public static class LostReportRules
         if (status == LostReportStatus.ReadyForPickup)
             return "Your bag is ready for pickup at the airport, so home delivery isn't available.";
         if (!PayableStatuses.Contains(status)) return "Delivery can be paid once the baggage team has verified your bag.";
-        if (LatestQuote(allQuotes) != quote) return "This quote was replaced by a newer one. Please use the latest quote.";
+        if (LatestQuote(allQuotes)?.Id != quote.Id) return "This quote was replaced by a newer one. Please use the latest quote.";
         if (quote.IsExpired(nowUtc))
             return $"This quote expired on {quote.ExpiresAtUtc:dd MMM yyyy HH:mm} UTC. The baggage team will send you a new one.";
         return null;
