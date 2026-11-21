@@ -4,6 +4,7 @@ using BaggageRecovery.Contracts.Events.FromSkyBook;
 using BaggageRecovery.Messaging;
 using Microsoft.EntityFrameworkCore;
 using SkyBook.Web.Data;
+using SkyBook.Web.Helpers;
 using SkyBook.Web.Models.Entities;
 using SkyBook.Web.Models.ViewModels;
 using SkyBook.Web.Repositories;
@@ -86,6 +87,13 @@ public class LostBagReportService(
                 VerificationId = LostReportRules.AnswerableQuestion(r.Status, r.Verifications)?.VerificationId ?? Guid.Empty
             },
             DestinationAirport = flight.Destination,
+            LatestDelivery = r.DeliveryUpdates
+                .OrderByDescending(d => d.OccurredAtUtc).ThenByDescending(d => d.Id)
+                .Select(d => new DeliveryUpdateViewModel { Status = d.Status, CourierName = d.CourierName, Note = d.Note, OccurredAtUtc = d.OccurredAtUtc })
+                .FirstOrDefault(),
+            Resolution = r.Resolution,
+            ResolutionNote = r.ResolutionNote,
+            ClosedAtUtc = r.ClosedAtUtc,
             IsPaid = IsPaid(r),
             LatestQuote = BuildLatestQuote(r),
             Payment = r.Payments.Where(p => p.Status == PaymentStatus.Succeeded).Select(p => new PaymentSummaryViewModel
@@ -433,6 +441,49 @@ public class LostBagReportService(
 
         return new ReportMessageResult(ReportMessageOutcome.Applied, report.UserId, previous, report.CheckedBag?.TagNumber, occurredAt,
             report.Status);
+    }
+
+    // ------------------------------------------------------------------ SB-17: case closed by BagTrace
+
+    public async Task<ReportMessageResult> ApplyClosedAsync(LostReportClosed message, CancellationToken ct = default)
+    {
+        var report = await reports.GetByIdAsync(message.ReportId, ct);
+        if (report is null) return ReportMessageResult.Unknown();
+
+        // Cancelled/Rejected stay as they are (the passenger withdrew it, or staff rejected it: that IS the ending).
+        if (report.Status is LostReportStatus.Cancelled or LostReportStatus.Rejected)
+            return new ReportMessageResult(ReportMessageOutcome.ReportIsFinal, report.UserId, report.Status);
+        if (report.Status == LostReportStatus.Closed && report.Resolution is not null)
+            return new ReportMessageResult(ReportMessageOutcome.AlreadyRecorded, report.UserId, report.Status);
+
+        // No stale check here on purpose: closing is the last word on a case, whatever order the messages arrive in.
+        // We still move LastBagTraceStatusAtUtc forward, so a late status change is also dropped as stale (and Closed is final anyway).
+        var now = DateTime.UtcNow;
+        var closedAt = TextClean.CapToNow(message.OccurredAtUtc, now);
+        var note = TextClean.CleanTo(message.Note, 1000);
+        var previous = report.Status;
+
+        report.Status = LostReportStatus.Closed;
+        report.Resolution = message.Resolution;
+        report.ResolutionNote = note;
+        report.ClosedAtUtc = closedAt;
+        report.UpdatedAtUtc = now;
+        if (report.LastBagTraceStatusAtUtc is null || closedAt > report.LastBagTraceStatusAtUtc)
+            report.LastBagTraceStatusAtUtc = closedAt;
+
+        var summary = DeliveryDisplay.Resolution(message.Resolution) + "." + (note is null ? "" : $" {note}");
+        reports.AddHistory(new ReportStatusHistory
+        {
+            ReportId = report.Id,
+            Status = LostReportStatus.Closed,
+            Note = TextClean.Truncate(summary, 1000),
+            Source = HistorySource.BagTrace,
+            ChangedAtUtc = closedAt,
+            MessageId = message.MessageId
+        });
+
+        return new ReportMessageResult(ReportMessageOutcome.Applied, report.UserId, previous, report.CheckedBag?.TagNumber,
+            closedAt, LostReportStatus.Closed, summary);
     }
 
     // ------------------------------------------------------------------ helpers

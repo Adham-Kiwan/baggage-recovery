@@ -15,6 +15,26 @@
                 <dt class="col-5">Deliver to</dt><dd class="col-7 text-break">@paid.DeliveryAddress</dd>
                 <dt class="col-5">Card</dt><dd class="col-7">@paid.CardBrand •••• @paid.CardLast4</dd>
                 <dt class="col-5">Transaction</dt><dd class="col-7 font-monospace text-break">@paid.TransactionId</dd>
+                @if (Model.LatestDelivery is { } d)
+                {
+                    <dt class="col-5">Delivery</dt>
+                    <dd class="col-7">
+                        <span class="badge @DeliveryDisplay.BadgeClass(d.Status)">@DeliveryDisplay.Label(d.Status)</span>
+                        <div class="text-muted">@d.OccurredAtUtc.ToString("dd MMM yyyy HH:mm") UTC</div>
+                    </dd>
+                    @if (d.CourierName is not null)
+                    {
+                        <dt class="col-5">Courier</dt><dd class="col-7 text-break">@d.CourierName</dd>
+                    }
+                    @if (d.Note is not null)
+                    {
+                        <dt class="col-5">Note</dt><dd class="col-7 text-break">@d.Note</dd>
+                    }
+                }
+                else
+                {
+                    <dt class="col-5">Delivery</dt><dd class="col-7 text-muted">Waiting for the courier to be booked</dd>
+                }
             </dl>
         </div>
     </div>

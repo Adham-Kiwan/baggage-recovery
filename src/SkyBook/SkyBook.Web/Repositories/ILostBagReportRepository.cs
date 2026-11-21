@@ -42,4 +42,8 @@ public interface ILostBagReportRepository
     Task<bool> QuoteExistsAsync(Guid quoteId, CancellationToken ct = default);
 
     void AddQuote(DeliveryQuote quote);
+
+    // ---- SB-17: delivery progress ----
+
+    void AddDeliveryUpdate(DeliveryUpdate update);
 }

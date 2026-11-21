@@ -17,6 +17,15 @@ public class QuoteViewModel
     public bool IsPayable => BlockedReason is null;
 }
 
+/// <summary>One courier update (SB-17).</summary>
+public class DeliveryUpdateViewModel
+{
+    public BaggageRecovery.Contracts.DeliveryStatus Status { get; init; }
+    public string? CourierName { get; init; }
+    public string? Note { get; init; }
+    public DateTime OccurredAtUtc { get; init; }
+}
+
 /// <summary>The successful FakePay payment shown on the report page once delivery is paid (SB-16).</summary>
 public class PaymentSummaryViewModel
 {

@@ -10,4 +10,10 @@ public interface IDeliveryService
 {
     /// <summary>Stores a delivery quote + timeline row. Doesn't change the status (BagTrace sends AwaitingPayment itself).</summary>
     Task<ReportMessageResult> ApplyQuoteAsync(DeliveryQuoteIssued message, CancellationToken ct = default);
+
+    /// <summary>
+    /// SB-17: stores a courier update + timeline row. Accepted on a Closed report too (a delivery fact can arrive after the
+    /// close because of a retry), never on a Cancelled/Rejected one. Doesn't change the status.
+    /// </summary>
+    Task<ReportMessageResult> ApplyDeliveryStatusAsync(DeliveryStatusChanged message, CancellationToken ct = default);
 }

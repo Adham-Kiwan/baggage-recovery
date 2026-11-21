@@ -70,7 +70,9 @@ builder.Services.AddRabbitMqMessaging<ApplicationDbContext>(builder.Configuratio
     .AddHandler<PongReplied, PongRepliedHandler>()
     .AddHandler<LostReportStatusChanged, LostReportStatusChangedHandler>()
     .AddHandler<VerificationRequested, VerificationRequestedHandler>()
-    .AddHandler<DeliveryQuoteIssued, DeliveryQuoteIssuedHandler>();
+    .AddHandler<DeliveryQuoteIssued, DeliveryQuoteIssuedHandler>()
+    .AddHandler<DeliveryStatusChanged, DeliveryStatusChangedHandler>()
+    .AddHandler<LostReportClosed, LostReportClosedHandler>();
 
 // ---- Health checks: database + RabbitMQ (rabbitmq check is added by AddRabbitMqMessaging) ----
 builder.Services.AddHealthChecks().AddDbContextCheck<ApplicationDbContext>("database");

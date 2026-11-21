@@ -22,6 +22,7 @@ public class LostBagReportRepository(ApplicationDbContext db) : ILostBagReportRe
             .Include(r => r.Verifications)
             .Include(r => r.Quotes)
             .Include(r => r.Payments)
+            .Include(r => r.DeliveryUpdates)
             .AsSplitQuery() // several child collections: one query each instead of one huge cartesian JOIN
             .FirstOrDefaultAsync(r => r.Id == reportId && r.UserId == userId, ct);
 
@@ -64,4 +65,6 @@ public class LostBagReportRepository(ApplicationDbContext db) : ILostBagReportRe
         db.DeliveryQuotes.AnyAsync(q => q.QuoteId == quoteId, ct);
 
     public void AddQuote(DeliveryQuote quote) => db.DeliveryQuotes.Add(quote);
+
+    public void AddDeliveryUpdate(DeliveryUpdate update) => db.DeliveryUpdates.Add(update);
 }

@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using BaggageRecovery.Contracts;
 using BaggageRecovery.Contracts.Events.FromBagTrace;
 using SkyBook.Web.Helpers;
 using SkyBook.Web.Models.Entities;
@@ -59,6 +60,48 @@ public partial class DeliveryService(ILostBagReportRepository reports) : IDelive
 
         return new ReportMessageResult(ReportMessageOutcome.Applied, report.UserId, report.Status, report.CheckedBag?.TagNumber,
             issuedAt, report.Status, summary);
+    }
+
+    public async Task<ReportMessageResult> ApplyDeliveryStatusAsync(DeliveryStatusChanged message, CancellationToken ct = default)
+    {
+        var report = await reports.GetByIdAsync(message.ReportId, ct);
+        if (report is null) return ReportMessageResult.Unknown();
+        if (report.Status is LostReportStatus.Cancelled or LostReportStatus.Rejected)
+            return new ReportMessageResult(ReportMessageOutcome.ReportIsFinal, report.UserId, report.Status);
+
+        var now = DateTime.UtcNow;
+        var occurredAt = TextClean.CapToNow(message.OccurredAtUtc, now);
+        var courier = TextClean.CleanTo(message.CourierName, 100);
+        var note = TextClean.CleanTo(message.Note, 500);
+        reports.AddDeliveryUpdate(new DeliveryUpdate
+        {
+            ReportId = report.Id,
+            DeliveryId = message.DeliveryId,
+            Status = message.Status,
+            CourierName = courier,
+            Note = note,
+            OccurredAtUtc = occurredAt,
+            MessageId = message.MessageId
+        });
+
+        var summary = DeliveryDisplay.Label(message.Status)
+            + (courier is null ? "" : $" · courier {courier}")
+            + (note is null ? "" : $" · {note}");
+        reports.AddHistory(new ReportStatusHistory
+        {
+            ReportId = report.Id,
+            Status = report.Status,
+            Kind = HistoryEntryKind.DeliveryUpdate,
+            Note = TextClean.Truncate(summary, 1000),
+            ChangedBy = courier,
+            Source = HistorySource.BagTrace,
+            ChangedAtUtc = occurredAt,
+            MessageId = message.MessageId
+        });
+        report.UpdatedAtUtc = now;
+
+        return new ReportMessageResult(ReportMessageOutcome.Applied, report.UserId, report.Status, report.CheckedBag?.TagNumber,
+            occurredAt, report.Status, summary);
     }
 
     [GeneratedRegex("^[A-Z]{3}$")]

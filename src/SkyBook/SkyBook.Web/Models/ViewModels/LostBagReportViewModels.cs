@@ -149,6 +149,15 @@ public class LostBagReportDetailsViewModel : LostBagReportSummaryViewModel
     /// <summary>SB-16: the successful payment (null until paid).</summary>
     public PaymentSummaryViewModel? Payment { get; init; }
 
+    // ---- SB-17: delivery progress + final resolution ----
+
+    /// <summary>The newest courier update (by BagTrace time), or null.</summary>
+    public DeliveryUpdateViewModel? LatestDelivery { get; init; }
+
+    public BaggageRecovery.Contracts.ReportResolution? Resolution { get; init; }
+    public string? ResolutionNote { get; init; }
+    public DateTime? ClosedAtUtc { get; init; }
+
     public bool ShowPickupInstructions => Status == BaggageRecovery.Contracts.LostReportStatus.ReadyForPickup;
 
     /// <summary>Show the quote card: there is a quote, it isn't paid, the bag isn't waiting for pickup, the report is open.</summary>

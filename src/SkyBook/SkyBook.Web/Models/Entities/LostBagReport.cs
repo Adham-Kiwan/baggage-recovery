@@ -38,6 +38,11 @@ public class LostBagReport
     /// <summary>SB-16: where the courier brings the bag (copied from the successful payment).</summary>
     public string? DeliveryAddress { get; set; }
 
+    /// <summary>SB-17: how the case ended (from <c>LostReportClosed</c>); set together with Status = Closed.</summary>
+    public ReportResolution? Resolution { get; set; }
+    public string? ResolutionNote { get; set; }
+    public DateTime? ClosedAtUtc { get; set; }
+
     /// <summary>
     /// <c>OccurredAtUtc</c> of the last <c>LostReportStatusChanged</c> we applied. Used to ignore stale (out-of-order)
     /// messages. Only BagTrace timestamps are compared with each other, so clock differences between the apps don't matter.
@@ -57,4 +62,7 @@ public class LostBagReport
 
     /// <summary>SB-16: FakePay attempts (at most one Succeeded, enforced by a filtered unique index).</summary>
     public ICollection<PaymentTransaction> Payments { get; set; } = [];
+
+    /// <summary>SB-17: courier progress from BagTrace.</summary>
+    public ICollection<DeliveryUpdate> DeliveryUpdates { get; set; } = [];
 }

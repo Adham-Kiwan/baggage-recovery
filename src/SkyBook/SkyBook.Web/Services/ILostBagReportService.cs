@@ -41,4 +41,10 @@ public interface ILostBagReportService
     /// Does NOT call SaveChanges: the inbox consumer commits it together with the inbox record.
     /// </summary>
     Task<ReportMessageResult> ApplyStatusChangeAsync(LostReportStatusChanged message, CancellationToken ct = default);
+
+    /// <summary>
+    /// SB-17, called by the message handler: the case is finished. Status Closed + resolution + history; from then on the
+    /// report is read-only. Does NOT call SaveChanges.
+    /// </summary>
+    Task<ReportMessageResult> ApplyClosedAsync(LostReportClosed message, CancellationToken ct = default);
 }

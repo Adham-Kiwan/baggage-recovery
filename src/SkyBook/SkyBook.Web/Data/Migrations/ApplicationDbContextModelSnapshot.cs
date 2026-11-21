@@ -483,6 +483,46 @@ namespace SkyBook.Web.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SkyBook.Web.Models.Entities.DeliveryUpdate", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("CourierName")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<Guid>("DeliveryId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("MessageId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime>("OccurredAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("ReportId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ReportId", "OccurredAtUtc");
+
+                    b.ToTable("DeliveryUpdates", (string)null);
+                });
+
             modelBuilder.Entity("SkyBook.Web.Models.Entities.Flight", b =>
                 {
                     b.Property<int>("Id")
@@ -552,6 +592,9 @@ namespace SkyBook.Web.Data.Migrations
                     b.Property<Guid>("CheckedBagId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<DateTime?>("ClosedAtUtc")
+                        .HasColumnType("datetime2");
+
                     b.Property<string>("Color")
                         .IsRequired()
                         .HasMaxLength(30)
@@ -583,6 +626,14 @@ namespace SkyBook.Web.Data.Migrations
 
                     b.Property<DateTime?>("PaidAtUtc")
                         .HasColumnType("datetime2");
+
+                    b.Property<string>("Resolution")
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<string>("ResolutionNote")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
 
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
@@ -888,6 +939,17 @@ namespace SkyBook.Web.Data.Migrations
                     b.Navigation("Report");
                 });
 
+            modelBuilder.Entity("SkyBook.Web.Models.Entities.DeliveryUpdate", b =>
+                {
+                    b.HasOne("SkyBook.Web.Models.Entities.LostBagReport", "Report")
+                        .WithMany("DeliveryUpdates")
+                        .HasForeignKey("ReportId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Report");
+                });
+
             modelBuilder.Entity("SkyBook.Web.Models.Entities.LostBagReport", b =>
                 {
                     b.HasOne("SkyBook.Web.Models.Entities.CheckedBag", "CheckedBag")
@@ -966,6 +1028,8 @@ namespace SkyBook.Web.Data.Migrations
 
             modelBuilder.Entity("SkyBook.Web.Models.Entities.LostBagReport", b =>
                 {
+                    b.Navigation("DeliveryUpdates");
+
                     b.Navigation("History");
 
                     b.Navigation("Payments");
