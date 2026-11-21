@@ -18,7 +18,12 @@ public enum StatusChangeOutcome
 }
 
 /// <summary>Result of applying a status change. When Applied, carries what the live (SignalR) update needs.</summary>
-public sealed record StatusChangeResult(StatusChangeOutcome Outcome, string? OwnerUserId = null, LostReportStatus? PreviousStatus = null)
+public sealed record StatusChangeResult(
+    StatusChangeOutcome Outcome,
+    string? OwnerUserId = null,
+    LostReportStatus? PreviousStatus = null,
+    string? TagNumber = null,
+    DateTime? ChangedAtUtc = null)
 {
     public bool Applied => Outcome == StatusChangeOutcome.Applied;
 }

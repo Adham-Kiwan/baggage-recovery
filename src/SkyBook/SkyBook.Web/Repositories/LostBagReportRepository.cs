@@ -22,7 +22,7 @@ public class LostBagReportRepository(ApplicationDbContext db) : ILostBagReportRe
             .FirstOrDefaultAsync(r => r.Id == reportId && r.UserId == userId, ct);
 
     public Task<LostBagReport?> GetByIdAsync(Guid reportId, CancellationToken ct = default) =>
-        db.LostBagReports.FirstOrDefaultAsync(r => r.Id == reportId, ct);
+        db.LostBagReports.Include(r => r.CheckedBag).FirstOrDefaultAsync(r => r.Id == reportId, ct);
 
     public Task<CheckedBag?> GetBagForUserAsync(Guid bagId, string userId, CancellationToken ct = default) =>
         db.CheckedBags

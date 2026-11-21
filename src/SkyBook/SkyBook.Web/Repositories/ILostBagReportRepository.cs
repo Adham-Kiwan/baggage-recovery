@@ -11,7 +11,7 @@ public interface ILostBagReportRepository
     /// <summary>The report only if it belongs to <paramref name="userId"/>, with bag, flight and history (tracked).</summary>
     Task<LostBagReport?> GetForUserAsync(Guid reportId, string userId, CancellationToken ct = default);
 
-    /// <summary>Lookup by id regardless of owner. Only for message handlers (BagTrace refers to reports by id).</summary>
+    /// <summary>Lookup by id regardless of owner. Only for message handlers (BagTrace refers to reports by id). Includes the bag (for its tag).</summary>
     Task<LostBagReport?> GetByIdAsync(Guid reportId, CancellationToken ct = default);
 
     /// <summary>The user's checked bag (with booking + flight), or null if it isn't theirs.</summary>

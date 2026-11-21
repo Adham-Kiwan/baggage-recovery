@@ -362,7 +362,7 @@ public class LostBagReportService(
             MessageId = message.MessageId
         });
 
-        return new StatusChangeResult(StatusChangeOutcome.Applied, report.UserId, previous);
+        return new StatusChangeResult(StatusChangeOutcome.Applied, report.UserId, previous, report.CheckedBag?.TagNumber, occurredAt);
     }
 
     // ------------------------------------------------------------------ helpers
