@@ -1,0 +1,254 @@
+using BaggageRecovery.Contracts;
+using BaggageRecovery.Contracts.Events.FromSkyBook;
+using BaggageRecovery.Messaging;
+using Microsoft.EntityFrameworkCore;
+using SkyBook.Web.Data;
+using SkyBook.Web.Models.Entities;
+using SkyBook.Web.Models.ViewModels;
+using SkyBook.Web.Repositories;
+
+namespace SkyBook.Web.Services;
+
+public class LostBagReportService(
+    ILostBagReportRepository reports,
+    IUnitOfWork unitOfWork,
+    IOutbox outbox,
+    ILogger<LostBagReportService> logger) : ILostBagReportService
+{
+    // ------------------------------------------------------------------ SB-09: report a lost bag
+
+    public async Task<List<ReportableBagViewModel>> GetReportableBagsAsync(string userId, CancellationToken ct = default)
+    {
+        var bags = await reports.ListBagsForUserAsync(userId, ct);
+        var withOpenReport = await reports.GetBagIdsWithOpenReportAsync(bags.Select(b => b.Id), ct);
+        var now = DateTime.UtcNow;
+
+        return bags.Select(b => new ReportableBagViewModel
+        {
+            BagId = b.Id,
+            TagNumber = b.TagNumber,
+            BagType = b.BagType,
+            Color = b.Color,
+            Description = b.Description,
+            FlightNumber = b.Booking!.Flight!.FlightNumber,
+            Route = $"{b.Booking.Flight.Origin} → {b.Booking.Flight.Destination}",
+            DepartureUtc = b.Booking.Flight.DepartureUtc,
+            BlockedReason = LostReportRules.WhyCannotReport(b, withOpenReport.Contains(b.Id), now)
+        }).ToList();
+    }
+
+    public async Task<ServiceResult<ReportLostBagViewModel>> GetNewReportFormAsync(Guid bagId, string userId, CancellationToken ct = default)
+    {
+        var bag = await reports.GetBagForUserAsync(bagId, userId, ct);
+        if (bag is null) return ServiceResult<ReportLostBagViewModel>.NotFound();
+
+        var reason = await WhyCannotReportAsync(bag, ct);
+        if (reason is not null) return ServiceResult<ReportLostBagViewModel>.Fail(reason);
+
+        var form = new ReportLostBagViewModel
+        {
+            CheckedBagId = bag.Id,
+            BagType = bag.BagType,
+            Color = bag.Color,
+            Description = bag.Description,
+            ContactPhone = bag.Booking!.User?.PhoneNumber
+        };
+        FillBagInfo(form, bag);
+        return ServiceResult<ReportLostBagViewModel>.Ok(form);
+    }
+
+    public async Task<ServiceResult> FillBagInfoAsync(LostBagDetailsFormViewModel form, string userId, CancellationToken ct = default)
+    {
+        var bag = form switch
+        {
+            ReportLostBagViewModel { CheckedBagId: { } bagId } => await reports.GetBagForUserAsync(bagId, userId, ct),
+            EditLostBagReportViewModel edit => (await reports.GetForUserAsync(edit.ReportId, userId, ct))?.CheckedBag,
+            _ => null
+        };
+        if (bag is null) return ServiceResult.NotFound();
+        FillBagInfo(form, bag);
+        return ServiceResult.Ok();
+    }
+
+    public async Task<ServiceResult<Guid>> CreateAsync(ReportLostBagViewModel form, string userId, CancellationToken ct = default)
+    {
+        // Ownership is part of the query: another passenger's bag id is simply "not found".
+        var bag = form.CheckedBagId is { } id ? await reports.GetBagForUserAsync(id, userId, ct) : null;
+        if (bag is null) return ServiceResult<Guid>.NotFound();
+
+        var reason = await WhyCannotReportAsync(bag, ct);
+        if (reason is not null) return ServiceResult<Guid>.Fail(reason);
+        if (!BagCheckInViewModel.Colors.Contains(form.Color)) return ServiceResult<Guid>.Fail("Choose a colour from the list.");
+
+        var now = DateTime.UtcNow;
+        var booking = bag.Booking!;
+        var flight = booking.Flight!;
+        var user = booking.User!;
+        var report = new LostBagReport
+        {
+            Id = Guid.NewGuid(),
+            CheckedBagId = bag.Id,
+            UserId = userId,
+            BagType = form.BagType!.Value,
+            Color = form.Color!,
+            Brand = Clean(form.Brand),
+            Description = form.Description!.Trim(),
+            LastSeenLocation = Clean(form.LastSeenLocation),
+            ContactPhone = form.ContactPhone!.Trim(),
+            Status = LostReportStatus.Submitted,
+            CreatedAtUtc = now,
+            UpdatedAtUtc = now
+        };
+        reports.Add(report);
+        reports.AddHistory(new ReportStatusHistory
+        {
+            ReportId = report.Id,
+            Status = LostReportStatus.Submitted,
+            Note = "You reported the bag missing.",
+            ChangedBy = user.FullName,
+            Source = HistorySource.Passenger,
+            ChangedAtUtc = now
+        });
+
+        // Transactional outbox: report + history + outbox row are written by ONE SaveChanges below.
+        outbox.Add(new LostBagReported
+        {
+            CorrelationId = report.Id,
+            ReportId = report.Id,
+            TagNumber = bag.TagNumber,
+            PassengerName = user.FullName,
+            PassengerEmail = user.Email ?? "",
+            PassengerPhone = report.ContactPhone,
+            FlightNumber = flight.FlightNumber,
+            Origin = flight.Origin,
+            Destination = flight.Destination,
+            FlightDateUtc = flight.DepartureUtc,
+            BagType = report.BagType,
+            Color = report.Color,
+            Brand = report.Brand,
+            Description = report.Description,
+            LastSeenLocation = report.LastSeenLocation
+        });
+
+        try
+        {
+            await unitOfWork.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException ex)
+        {
+            // Practically only the filtered unique index: the same bag reported twice at the same moment (double click, two tabs).
+            logger.LogWarning(ex, "Lost report for bag {TagNumber} rejected by the database", bag.TagNumber);
+            return ServiceResult<Guid>.Fail($"Bag {bag.TagNumber} already has an open report.");
+        }
+
+        logger.LogInformation("User {UserId} reported bag {TagNumber} lost (report {ReportId})", userId, bag.TagNumber, report.Id);
+        return ServiceResult<Guid>.Ok(report.Id);
+    }
+
+    // ------------------------------------------------------------------ SB-09: edit
+
+    public async Task<ServiceResult<EditLostBagReportViewModel>> GetEditFormAsync(Guid reportId, string userId, CancellationToken ct = default)
+    {
+        var report = await reports.GetForUserAsync(reportId, userId, ct);
+        if (report is null) return ServiceResult<EditLostBagReportViewModel>.NotFound();
+
+        var reason = LostReportRules.WhyCannotEdit(report.Status);
+        if (reason is not null) return ServiceResult<EditLostBagReportViewModel>.Fail(reason);
+
+        var form = new EditLostBagReportViewModel
+        {
+            ReportId = report.Id,
+            BagType = report.BagType,
+            Color = report.Color,
+            Brand = report.Brand,
+            Description = report.Description,
+            LastSeenLocation = report.LastSeenLocation
+        };
+        FillBagInfo(form, report.CheckedBag!);
+        return ServiceResult<EditLostBagReportViewModel>.Ok(form);
+    }
+
+    public async Task<ServiceResult> UpdateAsync(EditLostBagReportViewModel form, string userId, CancellationToken ct = default)
+    {
+        var report = await reports.GetForUserAsync(form.ReportId, userId, ct);
+        if (report is null) return ServiceResult.NotFound();
+
+        // Re-checked on POST: the status may have moved on (e.g. to Verified) since the form was opened.
+        var reason = LostReportRules.WhyCannotEdit(report.Status);
+        if (reason is not null) return ServiceResult.Fail(reason);
+        if (!BagCheckInViewModel.Colors.Contains(form.Color)) return ServiceResult.Fail("Choose a colour from the list.");
+
+        var newBrand = Clean(form.Brand);
+        var newDescription = form.Description!.Trim();
+        var newLastSeen = Clean(form.LastSeenLocation);
+        if (report.BagType == form.BagType && report.Color == form.Color && report.Brand == newBrand
+            && report.Description == newDescription && report.LastSeenLocation == newLastSeen)
+            return ServiceResult.Ok(); // nothing changed: don't bother BagTrace with an empty update
+
+        var now = DateTime.UtcNow;
+        report.BagType = form.BagType!.Value;
+        report.Color = form.Color!;
+        report.Brand = newBrand;
+        report.Description = newDescription;
+        report.LastSeenLocation = newLastSeen;
+        report.UpdatedAtUtc = now;
+
+        reports.AddHistory(new ReportStatusHistory
+        {
+            ReportId = report.Id,
+            Status = report.Status, // an edit doesn't change the status, but it belongs on the timeline
+            Note = "You updated the bag details.",
+            ChangedBy = report.User?.FullName,
+            Source = HistorySource.Passenger,
+            ChangedAtUtc = now
+        });
+
+        outbox.Add(new LostBagReportUpdated
+        {
+            CorrelationId = report.Id,
+            ReportId = report.Id,
+            BagType = report.BagType,
+            Color = report.Color,
+            Brand = report.Brand,
+            Description = report.Description,
+            LastSeenLocation = report.LastSeenLocation
+        });
+
+        return await SaveGuardedAsync(report.Id, ct);
+    }
+
+    // ------------------------------------------------------------------ helpers
+
+    private async Task<string?> WhyCannotReportAsync(CheckedBag bag, CancellationToken ct)
+    {
+        var open = await reports.GetBagIdsWithOpenReportAsync([bag.Id], ct);
+        return LostReportRules.WhyCannotReport(bag, open.Contains(bag.Id), DateTime.UtcNow);
+    }
+
+    /// <summary>
+    /// SaveChanges with the RowVersion check: if a BagTrace status message changed the report between our read and our
+    /// write, EF throws instead of silently overwriting the newer status. The passenger is asked to look again.
+    /// </summary>
+    private async Task<ServiceResult> SaveGuardedAsync(Guid reportId, CancellationToken ct)
+    {
+        try
+        {
+            await unitOfWork.SaveChangesAsync(ct);
+            return ServiceResult.Ok();
+        }
+        catch (DbUpdateConcurrencyException ex)
+        {
+            logger.LogWarning(ex, "Report {ReportId} changed while the passenger was saving", reportId);
+            return ServiceResult.Fail("Your report was just updated by the baggage team. Please check its status and try again.");
+        }
+    }
+
+    private static void FillBagInfo(LostBagDetailsFormViewModel form, CheckedBag bag)
+    {
+        var flight = bag.Booking!.Flight!;
+        form.TagNumber = bag.TagNumber;
+        form.FlightLabel = $"{flight.FlightNumber} · {flight.Origin} → {flight.Destination} · {flight.DepartureUtc:dd MMM yyyy}";
+    }
+
+    private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+}

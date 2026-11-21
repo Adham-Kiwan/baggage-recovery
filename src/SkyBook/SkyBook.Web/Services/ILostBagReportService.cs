@@ -1,0 +1,28 @@
+using SkyBook.Web.Models.ViewModels;
+
+namespace SkyBook.Web.Services;
+
+/// <summary>
+/// Business rules for lost-bag reports. Every passenger-facing method takes the current user's id and only ever
+/// touches that user's reports and bags: another user's id gives <see cref="ServiceResult.IsNotFound"/> (→ 404).
+/// Each change publishes its message through the outbox in the SAME SaveChanges as the change itself.
+/// </summary>
+public interface ILostBagReportService
+{
+    /// <summary>The passenger's checked bags, each with whether it can be reported lost right now.</summary>
+    Task<List<ReportableBagViewModel>> GetReportableBagsAsync(string userId, CancellationToken ct = default);
+
+    /// <summary>A new report form for one bag, pre-filled from check-in data and the profile phone.</summary>
+    Task<ServiceResult<ReportLostBagViewModel>> GetNewReportFormAsync(Guid bagId, string userId, CancellationToken ct = default);
+
+    /// <summary>Re-fills the read-only info (tag, flight) of a posted form that must be shown again.</summary>
+    Task<ServiceResult> FillBagInfoAsync(LostBagDetailsFormViewModel form, string userId, CancellationToken ct = default);
+
+    /// <summary>Files the report (status Submitted + first history row) and publishes LostBagReported. Returns the report id.</summary>
+    Task<ServiceResult<Guid>> CreateAsync(ReportLostBagViewModel form, string userId, CancellationToken ct = default);
+
+    Task<ServiceResult<EditLostBagReportViewModel>> GetEditFormAsync(Guid reportId, string userId, CancellationToken ct = default);
+
+    /// <summary>Saves the edited details (only before Verified) and publishes LostBagReportUpdated.</summary>
+    Task<ServiceResult> UpdateAsync(EditLostBagReportViewModel form, string userId, CancellationToken ct = default);
+}

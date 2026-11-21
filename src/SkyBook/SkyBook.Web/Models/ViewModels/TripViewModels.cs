@@ -23,6 +23,7 @@ public class TripSummaryViewModel
 /// <summary>A checked bag as shown to its owner.</summary>
 public class CheckedBagViewModel
 {
+    public Guid BagId { get; init; }
     public string TagNumber { get; init; } = "";
     public BagType BagType { get; init; }
     public string Color { get; init; } = "";

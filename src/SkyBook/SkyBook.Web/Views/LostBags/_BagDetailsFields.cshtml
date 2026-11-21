@@ -1,0 +1,35 @@
+@model SkyBook.Web.Models.ViewModels.LostBagDetailsFormViewModel
+@using SkyBook.Web.Helpers
+@* Fields shared by the "report" and "edit" forms (same names, same validation). *@
+<div class="row g-3">
+    <div class="col-12 col-sm-6">
+        <label asp-for="BagType" class="form-label"></label>
+        <select asp-for="BagType" asp-items="EnumDisplay.SelectList<BaggageRecovery.Contracts.BagType>()" class="form-select">
+            <option value="">Choose…</option>
+        </select>
+        <span asp-validation-for="BagType" class="text-danger small"></span>
+    </div>
+    <div class="col-12 col-sm-6">
+        <label asp-for="Color" class="form-label"></label>
+        <select asp-for="Color" asp-items="@(new SelectList(SkyBook.Web.Models.ViewModels.BagCheckInViewModel.Colors))" class="form-select">
+            <option value="">Choose…</option>
+        </select>
+        <span asp-validation-for="Color" class="text-danger small"></span>
+    </div>
+    <div class="col-12 col-sm-6">
+        <label asp-for="Brand" class="form-label"></label>
+        <input asp-for="Brand" class="form-control" maxlength="50" placeholder="e.g. Samsonite" />
+        <span asp-validation-for="Brand" class="text-danger small"></span>
+    </div>
+    <div class="col-12 col-sm-6">
+        <label asp-for="LastSeenLocation" class="form-label"></label>
+        <input asp-for="LastSeenLocation" class="form-control" maxlength="100" placeholder="e.g. Check-in desk 12, BEY" />
+        <span asp-validation-for="LastSeenLocation" class="text-danger small"></span>
+    </div>
+    <div class="col-12">
+        <label asp-for="Description" class="form-label"></label>
+        <textarea asp-for="Description" class="form-control" rows="4" maxlength="1000"
+                  placeholder="e.g. Black hard-shell suitcase, red ribbon on the handle, a laptop and blue jumper inside"></textarea>
+        <span asp-validation-for="Description" class="text-danger small"></span>
+    </div>
+</div>
