@@ -1,0 +1,41 @@
+# Shared session log (newest first)
+
+## 2026-11-21 · SH-17 Un-ignore the session logs · done
+- **Changed:** `.gitignore` (negation `!docs/progress/log/`), `SHARED.md`; this file is now tracked.
+- **How to test:** `git check-ignore -v docs/progress/log/shared.md` prints nothing; `git ls-files docs/progress/log` lists the logs.
+- **Defense notes:**
+  - Git ignore rules are read in order; a later `!pattern` re-includes paths an earlier rule excluded.
+  - The logs are the hand-over memory between sessions and laptops, so they must be versioned like the progress files.
+- **Next / open issues:** each owner commits their own log (`skybook.md` on the SkyBook M2 branch; `bagtrace.md` is Hassan's).
+
+## 2026-11-21 · SH-11 Shared demo seed conventions · done
+- **Changed:** new `docs/demo-data.md`; `SHARED.md` (SH-11 `[x]`); `DECISIONS.md` (D-011).
+- **How to test:** read `docs/demo-data.md`; SkyBook's SB-07 seeder follows it (flights SB101–SB110, `passenger@skybook.local`,
+  tags SB100001/SB100002). BagTrace's BT-05 should seed staff + found bags FB-001..FB-003 only.
+- **Defense notes:**
+  - "Same demo data" means same business keys (tag, flight number, email), never a shared database.
+  - SkyBook's seeded bags go through the outbox as `BagCheckedIn`, so the seed also exercises the real message flow.
+  - Seed tags use a reserved range, so a randomly generated tag can never collide with seed data.
+- **Next / open issues:** Hassan to review (PR). BT-05 can start once this is merged.
+
+## 2026-11-21 · SH-08 Claude workflow · done
+- **Changed:** root `CLAUDE.md`, `src/SkyBook/CLAUDE.md`, `src/BagTrace/CLAUDE.md`, `docs/progress/*`, `docs/DECISIONS.md`,
+  `.claude/skills/{next,done,handoff,status}`.
+- **How to test:** open a new Claude Code window in the repo and run `/status`, then `/next`.
+- **Defense notes:**
+  - Progress is split per owner so the two developers never edit the same file.
+  - The contract (`src/Shared`) only changes via reviewed `SH` tasks, because it's the API between the two apps.
+- **Next / open issues:** SH-09 (GitHub repo) must be done by the humans before the teammate can start.
+
+## 2026-11-21 · SH-01 … SH-07 Foundation (Milestone 1) · done
+- **Changed:** solution, Contracts, Messaging library, both app skeletons, Docker Compose, docs.
+- **How to test:** `docker compose up --build -d`, log in at http://localhost:5001 as `admin@skybook.local`,
+  open Diagnostics, click "Send ping to BagTrace", and refresh: `PingRequested` Published + `PongReplied` Consumed.
+- **Verified:** round trip (local and in containers), duplicate MessageId ignored, unknown type → `bagtrace.inbox.dlq`,
+  BagTrace stopped → message waits in `bagtrace.inbox` → processed on restart.
+- **Defense notes:**
+  - The outbox row is saved in the same transaction as the business data. A background service publishes it with
+    publisher confirms + `mandatory`, so a message is never lost or silently unroutable.
+  - Consumers ack manually only after the DB commit. The inbox table makes redelivery harmless.
+  - Retry = republish to a TTL queue that dead-letters back into the inbox. After 3 tries, `nack(requeue:false)` → DLQ.
+- **Next / open issues:** logins reset when containers are recreated (data-protection keys not persisted → SH-12).
