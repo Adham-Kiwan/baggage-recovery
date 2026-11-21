@@ -16,7 +16,6 @@
                 <form asp-action="Answer" method="post" novalidate data-preserve-input>
                     <input type="hidden" asp-for="AnswerForm.ReportId" />
                     <input type="hidden" asp-for="AnswerForm.VerificationId" />
-                    <span asp-validation-for="AnswerForm" class="text-danger small d-block mb-2"></span>
                     <label asp-for="AnswerForm.Answer" class="form-label small"></label>
                     <textarea asp-for="AnswerForm.Answer" class="form-control" rows="3" maxlength="500"
                               placeholder="e.g. A blue toiletry bag and a paperback book"></textarea>

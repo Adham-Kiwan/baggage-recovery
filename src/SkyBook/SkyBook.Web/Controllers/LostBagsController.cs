@@ -142,7 +142,10 @@ public class LostBagsController(
                 TempData["Success"] = "Answer sent. The baggage team will review it and update your report.";
                 return RedirectToAction(nameof(Details), new { id = form.ReportId });
             }
-            ModelState.AddModelError("AnswerForm", result.Error!);
+            // A rule refusal (already answered, replaced, closed): the form may not even be on the page any more,
+            // so show the reason as a page message instead of next to the field.
+            TempData["Error"] = result.Error;
+            return RedirectToAction(nameof(Details), new { id = form.ReportId });
         }
         return await RedisplayDetailsAsync(form.ReportId, vm => vm.AnswerForm = form, ct);
     }
@@ -159,7 +162,8 @@ public class LostBagsController(
             var result = await paymentService.StartAsync(form, UserId, ct);
             if (result.IsNotFound) return NotFound();
             if (result.Succeeded) return RedirectToAction("Checkout", "FakePay", new { id = result.Value });
-            ModelState.AddModelError("DeliveryForm", result.Error!);
+            TempData["Error"] = result.Error; // quote expired/replaced, already paid…: the quote card may be gone
+            return RedirectToAction(nameof(Details), new { id = form.ReportId });
         }
         return await RedisplayDetailsAsync(form.ReportId, vm => vm.DeliveryForm = form, ct);
     }

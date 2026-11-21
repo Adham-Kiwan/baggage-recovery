@@ -31,6 +31,13 @@ Edited only through `shared/*` branches merged by PR. See `docs/progress/README.
   - Notes: done 2026-11-21 (found while closing M2). Commits `log/shared.md`; each owner commits their own log file.
     If `git pull` says an untracked `docs/progress/log/*.md` would be overwritten, move your local copy aside, pull, then merge your entries back.
 
+- [ ] **SH-18** Drop `MultipleActiveResultSets=true` from the **skybook** service connection string in `docker-compose.yml` (requested by SB-23)
+  - Accept: the skybook container starts, `/health` is Healthy, a booking and a consumed message work, and EF no longer logs
+    "Savepoints are disabled because Multiple Active Result Sets (MARS) is enabled".
+  - Notes: added 2026-11-21 by SB-23. SkyBook never keeps two result sets open on one connection (all queries are buffered,
+    no lazy loading), and MARS disables savepoints in explicit transactions. Already removed from SkyBook's
+    `appsettings.Development.json` and tested. BagTrace's line is Hassan's call (BagTrace may still need it).
+
 ## M3–M5 · Integration checkpoints (run together, full Docker stack)
 - [ ] **IC-1** Lost report flow · deps: SB-06, SB-09, SB-11, SB-12, SB-13, BT-06, BT-07, BT-08, BT-09
   - Accept: a bag checked in on SkyBook appears in the BagTrace manifest; a lost report pops live on the BagTrace dashboard;

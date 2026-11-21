@@ -74,7 +74,6 @@ else if (Model.ShowQuote)
                 <form asp-action="PayDelivery" method="post" novalidate data-preserve-input>
                     <input type="hidden" asp-for="DeliveryForm.ReportId" />
                     <input type="hidden" asp-for="DeliveryForm.QuoteId" />
-                    <span asp-validation-for="DeliveryForm" class="text-danger small d-block mb-2"></span>
                     <div class="mb-2">
                         <label asp-for="DeliveryForm.DeliveryAddress" class="form-label small"></label>
                         <textarea asp-for="DeliveryForm.DeliveryAddress" class="form-control form-control-sm" rows="2" maxlength="300"
