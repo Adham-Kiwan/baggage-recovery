@@ -2,31 +2,38 @@
 
 Owner: Adham Kiwan. Only SkyBook sessions edit this file. Format: see `docs/progress/README.md`.
 
-**Current milestone: M2 (Core CRUD)**
+**Current milestone: M3 (Lost-bag workflow)**
 
 ## M2 · Core CRUD
-- [~] (2026-11-21) **SB-01** Domain model + repository/service skeleton · deps: none
+- [x] **SB-01** Domain model + repository/service skeleton · deps: none
   - Accept: entities `Flight`, `Booking`, `CheckedBag` in `Models/Entities` with enums/statuses; Fluent config
     (lengths, unique `TagNumber`, unique flight number + departure); `IFlightRepository`/`IBookingRepository` + services
     registered in DI; migration `AddFlightsAndBookings` applies cleanly.
-- [~] (2026-11-21) **SB-02** Passenger profile at registration · deps: none
+  - Notes: done 2026-11-21. Flight (int), Booking (int, ref `SKB-XXXXXX`, filtered unique indexes on confirmed bookings), CheckedBag (Guid = `BagCheckedIn.BagId`); `IUnitOfWork` for one SaveChanges per use case; UTC value converter; migration applied.
+- [x] **SB-02** Passenger profile at registration · deps: none
   - Accept: scaffold the Identity Register/Manage pages; FullName + PhoneNumber required at registration; new users get the
     `Passenger` role automatically; the navbar shows the FullName.
-- [~] (2026-11-21) **SB-03** SkyBook layout & landing page · deps: none
+  - Notes: done 2026-11-21. Hand-scaffolded Register + Manage/Index; FullName goes into the cookie via `AppClaimsPrincipalFactory`; profile edit refreshes the navbar name.
+- [x] **SB-03** SkyBook layout & landing page · deps: none
   - Accept: branded navbar/footer, a landing page with a flight search form (origin, destination, date), role-aware nav
     (Admin: Flights, Diagnostics; Passenger: My Trips, Lost Bags), responsive at phone width.
-- [~] (2026-11-21) **SB-04** Admin flight management (CRUD) · deps: SB-01
+  - Notes: done 2026-11-21. `_FlightSearchForm` partial reused on the search page; "Lost Bags" is a placeholder page until SB-09/SB-11; Bootstrap Icons via CDN.
+- [x] **SB-04** Admin flight management (CRUD) · deps: SB-01
   - Accept: `[Authorize(Roles="Admin")]` list/create/edit/delete with server + client validation (arrival after departure,
     capacity > 0, IATA codes 3 letters); a flight can't be deleted if it has bookings (friendly error).
-- [~] (2026-11-21) **SB-05** Flight search & booking · deps: SB-01, SB-03
+  - Notes: done 2026-11-21. Custom `[DateAfter]`/`[NotEqualTo]` attributes with client adapters (`validation-adapters.js`); capacity can't drop below booked seats; duplicate number+departure rejected.
+- [x] **SB-05** Flight search & booking · deps: SB-01, SB-03
   - Accept: search by route/date shows seats left; a Passenger books (capacity enforced, no double booking of the same flight);
     "My Trips" lists the user's bookings; cancel a booking before departure.
-- [~] (2026-11-21) **SB-06** Bag check-in → `BagCheckedIn` · deps: SB-05
+  - Notes: done 2026-11-21. Public search (future flights only); booking in a SERIALIZABLE transaction + filtered unique indexes; seats auto-assigned (1A, 1B…); cancel blocked once bags are checked in (keeps BagTrace's manifest truthful).
+- [x] **SB-06** Bag check-in → `BagCheckedIn` · deps: SB-05
   - Accept: from a booking, add 1–3 bags (type, color, weight, description); a unique tag `SB` + 6 digits is generated;
     each bag publishes `BagCheckedIn` through the outbox (visible on Diagnostics as Published).
-- [~] (2026-11-21) **SB-07** Seed demo data · deps: SB-01, SH-11
+  - Notes: done 2026-11-21. Fixed colour list; tags random in SB200000–SB999999; bag row + outbox row in one SaveChanges. Verified Published on Diagnostics and waiting in `bagtrace.inbox`. BagTrace consumption not verified (BT-06 not done).
+- [x] **SB-07** Seed demo data · deps: SB-01, SH-11
   - Accept: on startup (Development only) seed ~10 flights, a demo passenger with a booking and a checked bag,
     following `docs/demo-data.md`. Idempotent (no duplicates on restart).
+  - Notes: done 2026-11-21. `Data/Seed/DemoDataSeeder.cs` per `docs/demo-data.md`; keys: flight number, email, booking ref, tag; seeded bags publish `BagCheckedIn`. Restart → no duplicates (verified).
 
 ## M3 · Lost-bag workflow
 - [ ] **SB-08** Lost bag report entity + status history · deps: SB-06
@@ -38,6 +45,7 @@ Owner: Adham Kiwan. Only SkyBook sessions edit this file. Format: see `docs/prog
   - Accept: the passenger can cancel while the status is before `Paid`; status Cancelled; message published.
 - [ ] **SB-11** Report tracking page (timeline) · deps: SB-08
   - Accept: "Lost Bags" list + detail page showing the status timeline (from history), current status badge, and next-step hint.
+  - Notes: replace the M2 placeholder `LostBagsController`/`Views/LostBags/Index.cshtml`.
 - [ ] **SB-12** Consume `LostReportStatusChanged` · deps: SB-08
   - Accept: the handler updates the status + adds history (ignores unknown report ids by logging a warning, without throwing forever);
     tested by publishing from the RabbitMQ UI.
@@ -65,6 +73,9 @@ Owner: Adham Kiwan. Only SkyBook sessions edit this file. Format: see `docs/prog
   - Accept: every form has server + client validation; friendly 404/500 pages; no unhandled exceptions in the logs during a full demo run.
 - [ ] **SB-21** UI/responsive polish · deps: M4
   - Accept: consistent cards/badges/icons; checked at 375px width; empty states on every list.
+- [ ] **SB-23** Review `MultipleActiveResultSets=true` in the SkyBook connection string · deps: none
+  - Accept: EF logs "Savepoints are disabled because MARS is enabled" on every explicit transaction (booking, inbox consumer).
+    Decide whether MARS is needed; if not, remove it from `appsettings.Development.json` (and ask for the compose change via an SH task).
 
 ## M6 · Delivery
 - [ ] **SB-22** SkyBook screenshots + feature list for the final docs (feeds SH-14)
