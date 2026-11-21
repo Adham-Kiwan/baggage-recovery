@@ -1,44 +1,68 @@
-html {
-  font-size: 14px;
+/* ---- SkyBook theme (brand blue #0b3d91) ---- */
+:root {
+  --app-brand: #0b3d91;
+  --app-brand-dark: #082c69;
+  --app-brand-light: #e8eef9;
+  --bs-primary: #0b3d91;
+  --bs-primary-rgb: 11, 61, 145;
+  --bs-link-color: #0b3d91;
+  --bs-link-color-rgb: 11, 61, 145;
+  --bs-link-hover-color: #082c69;
 }
 
-@media (min-width: 768px) {
-  html {
-    font-size: 16px;
-  }
+html { font-size: 14px; }
+@media (min-width: 768px) { html { font-size: 16px; } }
+
+body { background-color: #f5f7fb; }
+
+.app-navbar { background-color: var(--app-brand); }
+.app-navbar .nav-link { color: rgba(255, 255, 255, .85); }
+.app-navbar .nav-link:hover, .app-navbar .nav-link.active { color: #fff; }
+.app-navbar .nav-link.active { font-weight: 600; }
+.navbar-brand { font-weight: 700; letter-spacing: .02em; }
+
+.app-footer { background-color: var(--app-brand-dark); color: rgba(255, 255, 255, .8); }
+.app-footer a { color: #fff; }
+
+.btn-primary {
+  --bs-btn-bg: var(--app-brand);
+  --bs-btn-border-color: var(--app-brand);
+  --bs-btn-hover-bg: var(--app-brand-dark);
+  --bs-btn-hover-border-color: var(--app-brand-dark);
+  --bs-btn-active-bg: var(--app-brand-dark);
+  --bs-btn-active-border-color: var(--app-brand-dark);
+  --bs-btn-disabled-bg: var(--app-brand);
+  --bs-btn-disabled-border-color: var(--app-brand);
+}
+.btn-outline-primary {
+  --bs-btn-color: var(--app-brand);
+  --bs-btn-border-color: var(--app-brand);
+  --bs-btn-hover-bg: var(--app-brand);
+  --bs-btn-hover-border-color: var(--app-brand);
+  --bs-btn-active-bg: var(--app-brand-dark);
+  --bs-btn-active-border-color: var(--app-brand-dark);
 }
 
-.btn:focus, .btn:active:focus, .btn-link.nav-link:focus, .form-control:focus, .form-check-input:focus {
-  box-shadow: 0 0 0 0.1rem white, 0 0 0 0.25rem #258cfb;
+.text-brand { color: var(--app-brand) !important; }
+.bg-brand-light { background-color: var(--app-brand-light) !important; }
+
+.hero { background: linear-gradient(135deg, var(--app-brand) 0%, #1f6fd1 100%); }
+.hero .card { color: var(--bs-body-color); }
+
+.flight-route { font-weight: 700; letter-spacing: .05em; }
+.tag-number { font-family: var(--bs-font-monospace); font-weight: 700; letter-spacing: .05em; }
+
+.btn:focus, .btn:active:focus, .btn-link.nav-link:focus, .form-control:focus, .form-check-input:focus, .form-select:focus {
+  box-shadow: 0 0 0 0.1rem white, 0 0 0 0.25rem #4a7fd4;
 }
 
-html {
-  position: relative;
-  min-height: 100%;
-}
-
-body {
-  margin-bottom: 60px;
-}
+/* Client-side validation styling (jquery.validate.unobtrusive adds these classes). */
+.input-validation-error { border-color: var(--bs-danger); }
 
 .form-floating > .form-control-plaintext::placeholder, .form-floating > .form-control::placeholder {
   color: var(--bs-secondary-color);
   text-align: end;
 }
-
 .form-floating > .form-control-plaintext:focus::placeholder, .form-floating > .form-control:focus::placeholder {
   text-align: start;
-}
-/* ---- SkyBook theme ---- */
-:root {
-  --app-brand: #0b3d91;
-}
-
-.app-navbar {
-  background-color: var(--app-brand);
-}
-
-.navbar-brand {
-  font-weight: 700;
-  letter-spacing: 0.02em;
 }
