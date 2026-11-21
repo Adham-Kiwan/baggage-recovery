@@ -1,0 +1,44 @@
+# Shared work (`SH`) and integration checkpoints (`IC`)
+
+Edited only through `shared/*` branches merged by PR. See `docs/progress/README.md` for the format.
+
+**Current milestone: M2 (Core CRUD)**
+
+## M1 · Foundation
+- [x] **SH-01** Solution, repo layout, .gitignore, local dotnet-ef tool manifest
+  - Notes: `BaggageRecovery.sln` (classic .sln format for Visual Studio), .NET 10, packages on 10.0.15.
+- [x] **SH-02** Contracts library: `IntegrationEvent`, 10 business messages + ping/pong, enums, `Topology`, `[RoutingKey]`
+- [x] **SH-03** Messaging library: connection with retry, topology declaration, outbox publisher (confirms + mandatory),
+  inbox consumer (manual ack, retry queue with TTL, DLQ, idempotency), `MessageLogs`, RabbitMQ health check
+- [x] **SH-04** Both apps scaffolded: Identity + roles + seeded admin, EF migrations, Serilog, `/health`, `/Diagnostics`
+- [x] **SH-05** Docker Compose (sqlserver, rabbitmq, skybook, bagtrace), Dockerfiles, `.env.example`
+- [x] **SH-06** Docs: README, PROJECT_PLAN, message catalogue
+- [x] **SH-07** Exit test: ping round trip, duplicate ignored, poison → DLQ, offline queueing (all verified 2026-11-21)
+- [x] **SH-08** Claude workflow: CLAUDE.md files, progress tracking, `/next` `/done` `/handoff` `/status` skills
+
+## M2 · Core CRUD
+- [ ] **SH-09** Create the GitHub repo, push `main`, protect `main` (PR required), add the teammate as collaborator
+  - Accept: both laptops can clone; `docker compose up --build` works on the teammate's machine too.
+  - Notes: done by the humans (needs their GitHub accounts).
+- [ ] **SH-10** Contract addition: `LostBagReportCancelled` (SkyBook → BagTrace, key `lostreport.cancelled`)
+  - Accept: record in Contracts, catalogue + DECISIONS updated, both apps build. (Needed by SB-10 / BT-07.)
+- [ ] **SH-11** Shared demo seed conventions: same demo passenger, flights and bag tags assumed by both apps' seeders
+  - Accept: a table in `docs/demo-data.md` that both seeders follow (e.g. tag `SB100001` = demo passenger on SB101).
+
+## M3–M5 · Integration checkpoints (run together, full Docker stack)
+- [ ] **IC-1** Lost report flow · deps: SB-06, SB-09, SB-11, SB-12, SB-13, BT-06, BT-07, BT-08, BT-09
+  - Accept: a bag checked in on SkyBook appears in the BagTrace manifest; a lost report pops live on the BagTrace dashboard;
+    a status change in BagTrace updates the SkyBook timeline live; stopping BagTrace queues the messages and restarting delivers them.
+- [ ] **IC-2** Verification flow · deps: SB-14, BT-11, BT-12
+  - Accept: staff send a question → the passenger sees it live and answers → staff see the answer and verify.
+- [ ] **IC-3** Payment & delivery flow · deps: SB-15, SB-16, SB-17, BT-13, BT-14
+  - Accept: quote → FakePay payment → BagTrace delivery → Delivered → Closed, and both UIs end in the same state.
+- [ ] **IC-4** Failure demo · deps: IC-3
+  - Accept: a poison message lands in the DLQ (visible in the RabbitMQ UI and Diagnostics); a handler failure shows Retried ×3 then DeadLettered.
+
+## M6 · Delivery
+- [ ] **SH-12** Persist data-protection keys in both apps (a shared volume or DB) so logins survive container rebuilds
+- [ ] **SH-13** Architecture diagram (`docs/architecture.png` or mermaid in README)
+- [ ] **SH-14** Final documentation: features list, screenshots of both apps, setup steps, updated message catalogue
+- [ ] **SH-15** Demo script (3–5 min) rehearsed: full round trip + offline app + DLQ, and each student can explain both apps
+- [ ] **SH-16** (Optional bonus) xUnit tests: matching engine, idempotent consumer, outbox publisher

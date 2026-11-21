@@ -1,0 +1,48 @@
+# Decisions log
+
+Short records of design decisions, newest at the bottom. Add one whenever a choice would be asked about
+in the oral defense, or when a contract (message) changes. Format: context → decision → why.
+
+## D-001 · .NET 10 LTS + ASP.NET Core MVC (not Blazor)
+The brief requires an "ASP.NET Core MVC front end" and grades MVC. Blazor is component-based and its
+SignalR circuit would blur the SignalR feature we must demonstrate. We stay on .NET 10 (LTS) even though .NET 11 exists.
+
+## D-002 · SQL Server 2022 in Docker, one database per app
+This is the course default with EF Core. One container hosts `SkyBookDb` and `BagTraceDb`, and each app only knows its own
+connection string. It runs on Apple Silicon through Rosetta.
+
+## D-003 · Raw RabbitMQ.Client 7 instead of MassTransit
+Writing manual ack, retry, DLQ and idempotency ourselves makes every mechanism visible and explainable.
+MassTransit v9 also requires a commercial license.
+
+## D-004 · Two topic exchanges, one inbox queue per app
+`skybook.events` and `bagtrace.events` (one per publisher) let each app own its outgoing events. Each consumer has a
+single durable inbox queue bound with wildcard keys (`lostreport.#`, ...), so adding a message usually needs no new queue.
+The full topology lives in `Contracts/Topology.cs` and both apps declare all of it, so start order doesn't matter.
+
+## D-005 · Delayed retry through a TTL queue, then DLQ
+On failure the consumer republishes to `<inbox>.retry` (TTL 10 s, which dead-letters back into the inbox) with
+`x-retry-count + 1`, and acks the original. After 3 retries it calls `nack(requeue:false)`, so RabbitMQ's dead-letter exchange
+moves the message to `<inbox>.dlq`. Poison messages (unknown type / bad JSON) skip retries. A plain `nack(requeue:true)` was
+rejected because it causes a tight infinite redelivery loop.
+
+## D-006 · Transactional Outbox + Inbox (idempotent consumer)
+App code never publishes directly. It adds an `OutboxMessage` in the same `SaveChanges` as the business change, and a
+BackgroundService publishes it with publisher confirms. Consumers store the `MessageId` in `InboxMessages` in the same
+transaction as the handler's changes, so redeliveries are detected and acked without reprocessing.
+
+## D-007 · Gemini (free tier) only extracts bag attributes from photos; matching is rule-based
+AI output is non-deterministic and hard to defend, so it only pre-fills form fields that staff confirm.
+The match score is plain weighted C# code that we can explain line by line.
+
+## D-008 · FakePay dummy gateway inside SkyBook
+The brief allows a dummy gateway. It simulates a hosted checkout with published-style test card numbers.
+Only the last 4 digits and a generated transaction id are stored. The payment result reaches BagTrace as `DeliveryPaymentCompleted`.
+
+## D-009 · HTTP only in development
+HTTPS redirection was removed to keep Docker ports simple (5001/5002). This is acceptable for a local course demo;
+in production you'd terminate TLS at a reverse proxy.
+
+## D-010 · Progress tracked in repo files, one file per owner
+Multiple Claude Code sessions on two laptops share state through `docs/progress/` and git. Each developer edits only their
+own backlog and log files to avoid merge conflicts. Shared files change only via `SH` tasks and PRs.

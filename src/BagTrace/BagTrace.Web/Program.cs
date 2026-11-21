@@ -1,0 +1,87 @@
+using System.Text.Json;
+using BaggageRecovery.Contracts.Events.Diagnostics;
+using BaggageRecovery.Messaging;
+using BagTrace.Web.Data;
+using BagTrace.Web.Messaging.Handlers;
+using BagTrace.Web.Models;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using Serilog;
+
+var builder = WebApplication.CreateBuilder(args);
+
+// ---- Logging: console + daily rolling file (logs/bagtrace-YYYYMMDD.log) ----
+builder.Host.UseSerilog((context, logger) => logger
+    .ReadFrom.Configuration(context.Configuration)
+    .Enrich.FromLogContext()
+    .WriteTo.Console()
+    .WriteTo.File("logs/bagtrace-.log", rollingInterval: RollingInterval.Day));
+
+// ---- Database (BagTraceDb, owned by BagTrace only) ----
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
+    ?? throw new InvalidOperationException("Connection string 'DefaultConnection' not found.");
+builder.Services.AddDbContext<ApplicationDbContext>(options => options.UseSqlServer(connectionString));
+builder.Services.AddDatabaseDeveloperPageExceptionFilter();
+
+// ---- Identity with roles ----
+builder.Services.AddDefaultIdentity<ApplicationUser>(options =>
+    {
+        options.SignIn.RequireConfirmedAccount = false;
+        options.Password.RequiredLength = 8;
+    })
+    .AddRoles<IdentityRole>()
+    .AddEntityFrameworkStores<ApplicationDbContext>();
+
+builder.Services.AddControllersWithViews();
+
+// ---- RabbitMQ messaging: outbox publisher + inbox consumer (BackgroundServices) ----
+builder.Services.AddRabbitMqMessaging<ApplicationDbContext>(builder.Configuration)
+    .AddHandler<PingRequested, PingRequestedHandler>();
+
+// ---- Health checks: database + RabbitMQ (rabbitmq check is added by AddRabbitMqMessaging) ----
+builder.Services.AddHealthChecks().AddDbContextCheck<ApplicationDbContext>("database");
+
+var app = builder.Build();
+
+await DbInitializer.InitializeAsync(app.Services);
+
+if (app.Environment.IsDevelopment())
+{
+    app.UseMigrationsEndPoint();
+}
+else
+{
+    app.UseExceptionHandler("/Home/Error");
+}
+
+app.UseSerilogRequestLogging();
+app.UseRouting();
+
+app.UseAuthentication();
+app.UseAuthorization();
+
+app.MapStaticAssets();
+
+app.MapHealthChecks("/health", new HealthCheckOptions
+{
+    ResponseWriter = async (context, report) =>
+    {
+        context.Response.ContentType = "application/json";
+        await context.Response.WriteAsync(JsonSerializer.Serialize(new
+        {
+            status = report.Status.ToString(),
+            checks = report.Entries.Select(e => new { name = e.Key, status = e.Value.Status.ToString(), description = e.Value.Description })
+        }));
+    }
+});
+
+app.MapControllerRoute(
+    name: "default",
+    pattern: "{controller=Home}/{action=Index}/{id?}")
+    .WithStaticAssets();
+
+app.MapRazorPages()
+   .WithStaticAssets();
+
+app.Run();

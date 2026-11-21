@@ -1,0 +1,54 @@
+@using BaggageRecovery.Messaging.Persistence
+@model DiagnosticsViewModel
+@{
+    ViewData["Title"] = "Messaging Diagnostics";
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+    <h1 class="h3 mb-0">Messaging Diagnostics</h1>
+    <div class="d-flex gap-2 align-items-center">
+        <span class="badge @(Model.RabbitConnected ? "text-bg-success" : "text-bg-danger")">
+            RabbitMQ @(Model.RabbitConnected ? "connected" : "disconnected")
+        </span>
+        <span class="badge text-bg-secondary">Outbox pending: @Model.PendingOutbox</span>
+    </div>
+</div>
+
+@if (TempData["Message"] is string msg)
+{
+    <div class="alert alert-info">@msg</div>
+}
+
+<div class="table-responsive">
+    <table class="table table-sm table-hover align-middle">
+        <thead>
+            <tr><th>Time (UTC)</th><th>Direction</th><th>Type</th><th>Routing key</th><th>Message id</th><th>Details</th></tr>
+        </thead>
+        <tbody>
+        @foreach (var log in Model.Logs)
+        {
+            var badge = log.Direction switch
+            {
+                MessageLogDirection.Published => "text-bg-primary",
+                MessageLogDirection.Consumed => "text-bg-success",
+                MessageLogDirection.Duplicate => "text-bg-secondary",
+                MessageLogDirection.Retried => "text-bg-warning",
+                _ => "text-bg-danger"
+            };
+            <tr>
+                <td class="text-nowrap">@log.TimestampUtc.ToString("HH:mm:ss")</td>
+                <td><span class="badge @badge">@log.Direction</span></td>
+                <td>@log.MessageType</td>
+                <td><code>@log.RoutingKey</code></td>
+                <td><small class="text-muted">@log.MessageId.ToString()[..8]</small></td>
+                <td><small>@log.Details</small></td>
+            </tr>
+        }
+        @if (Model.Logs.Count == 0)
+        {
+            <tr><td colspan="6" class="text-center text-muted">No messages yet.</td></tr>
+        }
+        </tbody>
+    </table>
+</div>
+<p class="text-muted small">Refresh the page to see new entries.</p>

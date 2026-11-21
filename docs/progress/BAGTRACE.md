@@ -1,0 +1,68 @@
+# BagTrace backlog (`BT`)
+
+Owner: teammate. Only BagTrace sessions edit this file. Format: see `docs/progress/README.md`.
+
+**Current milestone: M2 (Core CRUD)**
+
+## M2 · Core CRUD
+- [ ] **BT-01** Domain model + repository/service skeleton · deps: none
+  - Accept: entities `LostCase` (+ `CaseStatusHistory`), `ExpectedBag`, `FoundBag`, `MatchCandidate`, `Verification`,
+    `Delivery` in `Models/Entities`; Fluent config (`LostCase.ReportId` unique, `ExpectedBag.TagNumber` unique);
+    repositories + services registered in DI; migration `AddBaggageDomain` applies cleanly.
+- [ ] **BT-02** BagTrace layout & dashboard shell · deps: none
+  - Accept: dark ops theme, sidebar/topbar nav by role (Staff: Cases, Found Bags; Manager: + Reports; Admin: + Staff, Diagnostics),
+    a dashboard page with KPI cards (placeholders for now), responsive.
+- [ ] **BT-03** Staff accounts management · deps: none
+  - Accept: public registration disabled (Register page removed or redirected); Admin creates/edits/deactivates staff users
+    and assigns Admin/Manager/Staff roles; FullName shown in the navbar.
+- [ ] **BT-04** Found bag registry (CRUD + photo upload) · deps: BT-01
+  - Accept: Staff register a found bag (location found, found at, type, color, brand, tag if readable, marks, photo ≤ 5 MB,
+    jpg/png only); stored on a Docker volume (`/app/uploads`); list with filters (status, date, type); edit/delete.
+- [ ] **BT-05** Seed demo data · deps: BT-01, SH-11
+  - Accept: Development-only, idempotent seed of demo staff (one per role) and a few found bags following `docs/demo-data.md`.
+
+## M3 · Lost-bag workflow
+- [ ] **BT-06** Consume `BagCheckedIn` → expected-bag manifest · deps: BT-01
+  - Accept: the handler upserts `ExpectedBag` by TagNumber; a manifest page with search by tag/flight; tested via the RabbitMQ UI.
+- [ ] **BT-07** Consume `LostBagReported` / `LostBagReportUpdated` / `LostBagReportCancelled` · deps: BT-01, SH-10
+  - Accept: creates/updates `LostCase` (idempotent by ReportId); on creation automatically publishes
+    `LostReportStatusChanged(Received)`; cancel closes the case.
+- [ ] **BT-08** Case list & detail + status changes → `LostReportStatusChanged` · deps: BT-07
+  - Accept: filterable case list (status, flight, date); detail page with passenger/bag info, history, and allowed status transitions
+    (Searching, PotentialMatch, ReadyForPickup, Rejected); each change publishes the message with ChangedBy.
+- [ ] **BT-09** SignalR `StaffHub` live dashboard · deps: BT-07, BT-02
+  - Accept: a new lost report shows a live toast + increments the KPI card + prepends to the case list without reload.
+
+## M4 · AI, matching, verification, delivery
+- [ ] **BT-10** Gemini photo analysis (`IBagImageAnalyzer`) · deps: BT-04
+  - Accept: `gemini-2.5-flash` via typed `HttpClient`, structured JSON output (type, color, brand, marks, confidence);
+    "Analyze photo" pre-fills the found-bag form for staff to confirm; key from `Gemini:ApiKey`; graceful message when the key
+    is missing or the API fails; calls are logged.
+- [ ] **BT-11** Matching engine + suggestions UI · deps: BT-04, BT-07
+  - Accept: `IMatchingService` scores found bags vs open cases (tag match = 100; else flight/route 30, color 20, type 20,
+    brand 15, date window 15) with readable reasons; the case page shows the top candidates; staff can accept/reject a candidate
+    (accept → PotentialMatch status).
+- [ ] **BT-12** Verification workflow · deps: BT-11
+  - Accept: staff write a question → `VerificationRequested`; consume `VerificationAnswered` (shows live); staff mark the answer
+    verified (→ Verified) or failed (→ back to Searching).
+- [ ] **BT-13** Delivery quote or pickup · deps: BT-12
+  - Accept: for a Verified case staff choose either ReadyForPickup (status message) or issue a quote (amount, ETA, expiry)
+    → `DeliveryQuoteIssued` + status AwaitingPayment.
+- [ ] **BT-14** Consume `DeliveryPaymentCompleted` + delivery management · deps: BT-13
+  - Accept: payment creates a `Delivery` (status Scheduled) and sets the case to Paid; staff assign a courier and move it through
+    Dispatched → Delivered, each publishing `DeliveryStatusChanged`; Delivered allows "Close case" → `LostReportClosed`.
+    Payments are recorded for revenue reports.
+
+## M5 · Reporting & polish
+- [ ] **BT-15** Reports dashboard (Chart.js) · deps: BT-14
+  - Accept: cases per day, status breakdown, average recovery time, match rate, delivery revenue, top flights/routes;
+    date-range filter; Manager/Admin only.
+- [ ] **BT-16** Export PDF (QuestPDF) & Excel (ClosedXML) · deps: BT-15
+  - Accept: export the cases summary + revenue report to both formats with the same filters.
+- [ ] **BT-17** Validation & error-handling pass · deps: M4
+  - Accept: every form has server + client validation; friendly error pages; no unhandled exceptions in a full demo run.
+- [ ] **BT-18** UI/responsive polish · deps: M4
+  - Accept: consistent tables/badges/icons; checked at 375px; empty states.
+
+## M6 · Delivery
+- [ ] **BT-19** BagTrace screenshots + feature list for the final docs (feeds SH-14)
