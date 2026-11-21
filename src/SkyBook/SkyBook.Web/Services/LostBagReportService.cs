@@ -1,4 +1,5 @@
 using BaggageRecovery.Contracts;
+using BaggageRecovery.Contracts.Events.FromBagTrace;
 using BaggageRecovery.Contracts.Events.FromSkyBook;
 using BaggageRecovery.Messaging;
 using Microsoft.EntityFrameworkCore;
@@ -320,6 +321,50 @@ public class LostBagReportService(
         return result;
     }
 
+    // ------------------------------------------------------------------ SB-12: status change from BagTrace
+
+    public async Task<StatusChangeResult> ApplyStatusChangeAsync(LostReportStatusChanged message, CancellationToken ct = default)
+    {
+        // 1. Unknown id: nothing to update. Throwing would retry 3x and dead-letter a message that can never succeed.
+        var report = await reports.GetByIdAsync(message.ReportId, ct);
+        if (report is null) return new StatusChangeResult(StatusChangeOutcome.UnknownReport);
+
+        // 2. Submitted is SkyBook's own initial state; BagTrace can't move a report back to it.
+        if (message.NewStatus == LostReportStatus.Submitted)
+            return new StatusChangeResult(StatusChangeOutcome.NotAllowed, report.UserId, report.Status);
+
+        // 3. Final states are final (e.g. the passenger cancelled while this message was in flight).
+        if (LostReportRules.FinalStatuses.Contains(report.Status))
+            return new StatusChangeResult(StatusChangeOutcome.ReportIsFinal, report.UserId, report.Status);
+
+        // 4. Out of order: RabbitMQ only orders messages within one queue, and a retried message comes back ~10 s later,
+        //    so an older change can arrive after a newer one. We compare BagTrace's OccurredAtUtc with the last one we
+        //    applied (both stamped by BagTrace's clock) and drop older ones. Equal timestamps are accepted.
+        if (report.LastBagTraceStatusAtUtc is { } last && message.OccurredAtUtc < last)
+            return new StatusChangeResult(StatusChangeOutcome.Stale, report.UserId, report.Status);
+
+        var now = DateTime.UtcNow;
+        // A timestamp from the future (bad clock / hand-typed test) would make every later message look stale; cap it.
+        var occurredAt = message.OccurredAtUtc > now ? now : message.OccurredAtUtc;
+        var previous = report.Status;
+
+        report.Status = message.NewStatus;
+        report.LastBagTraceStatusAtUtc = occurredAt;
+        report.UpdatedAtUtc = now;
+        reports.AddHistory(new ReportStatusHistory
+        {
+            ReportId = report.Id,
+            Status = message.NewStatus,
+            Note = Truncate(Clean(message.Note), 1000),
+            ChangedBy = Truncate(Clean(message.ChangedBy), 100),
+            Source = HistorySource.BagTrace,
+            ChangedAtUtc = occurredAt,
+            MessageId = message.MessageId
+        });
+
+        return new StatusChangeResult(StatusChangeOutcome.Applied, report.UserId, previous);
+    }
+
     // ------------------------------------------------------------------ helpers
 
     private async Task<string?> WhyCannotReportAsync(CheckedBag bag, CancellationToken ct)
@@ -352,6 +397,8 @@ public class LostBagReportService(
         form.TagNumber = bag.TagNumber;
         form.FlightLabel = $"{flight.FlightNumber} · {flight.Origin} → {flight.Destination} · {flight.DepartureUtc:dd MMM yyyy}";
     }
+
+    private static string? Truncate(string? value, int max) => value is null || value.Length <= max ? value : value[..max];
 
     private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }

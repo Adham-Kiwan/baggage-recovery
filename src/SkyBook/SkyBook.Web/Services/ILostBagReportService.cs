@@ -1,3 +1,4 @@
+using BaggageRecovery.Contracts.Events.FromBagTrace;
 using SkyBook.Web.Models.ViewModels;
 
 namespace SkyBook.Web.Services;
@@ -34,4 +35,10 @@ public interface ILostBagReportService
 
     /// <summary>Cancels the report (only before Paid): status Cancelled + history, publishes LostBagReportCancelled.</summary>
     Task<ServiceResult> CancelAsync(CancelLostBagReportViewModel form, string userId, CancellationToken ct = default);
+
+    /// <summary>
+    /// SB-12, called by the message handler: applies a status change sent by BagTrace (status + history row).
+    /// Does NOT call SaveChanges: the inbox consumer commits it together with the inbox record.
+    /// </summary>
+    Task<StatusChangeResult> ApplyStatusChangeAsync(LostReportStatusChanged message, CancellationToken ct = default);
 }

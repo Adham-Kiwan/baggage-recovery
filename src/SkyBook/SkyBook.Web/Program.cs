@@ -1,5 +1,6 @@
 using System.Text.Json;
 using BaggageRecovery.Contracts.Events.Diagnostics;
+using BaggageRecovery.Contracts.Events.FromBagTrace;
 using BaggageRecovery.Messaging;
 using SkyBook.Web.Data;
 using SkyBook.Web.Messaging.Handlers;
@@ -50,7 +51,8 @@ builder.Services.AddScoped<ILostBagReportService, LostBagReportService>();
 
 // ---- RabbitMQ messaging: outbox publisher + inbox consumer (BackgroundServices) ----
 builder.Services.AddRabbitMqMessaging<ApplicationDbContext>(builder.Configuration)
-    .AddHandler<PongReplied, PongRepliedHandler>();
+    .AddHandler<PongReplied, PongRepliedHandler>()
+    .AddHandler<LostReportStatusChanged, LostReportStatusChangedHandler>();
 
 // ---- Health checks: database + RabbitMQ (rabbitmq check is added by AddRabbitMqMessaging) ----
 builder.Services.AddHealthChecks().AddDbContextCheck<ApplicationDbContext>("database");
