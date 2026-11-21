@@ -217,6 +217,45 @@ public class LostBagReportService(
         return await SaveGuardedAsync(report.Id, ct);
     }
 
+    // ------------------------------------------------------------------ SB-10: cancel
+
+    public async Task<ServiceResult> CancelAsync(CancelLostBagReportViewModel form, string userId, CancellationToken ct = default)
+    {
+        var report = await reports.GetForUserAsync(form.ReportId, userId, ct);
+        if (report is null) return ServiceResult.NotFound();
+
+        var reason = LostReportRules.WhyCannotCancel(report.Status);
+        if (reason is not null) return ServiceResult.Fail(reason);
+
+        var now = DateTime.UtcNow;
+        var cancelReason = Clean(form.Reason);
+        report.Status = LostReportStatus.Cancelled;
+        report.CancelledAtUtc = now;
+        report.UpdatedAtUtc = now;
+
+        reports.AddHistory(new ReportStatusHistory
+        {
+            ReportId = report.Id,
+            Status = LostReportStatus.Cancelled,
+            Note = cancelReason is null ? "You cancelled the report." : $"You cancelled the report: {cancelReason}",
+            ChangedBy = report.User?.FullName,
+            Source = HistorySource.Passenger,
+            ChangedAtUtc = now
+        });
+
+        outbox.Add(new LostBagReportCancelled
+        {
+            CorrelationId = report.Id,
+            ReportId = report.Id,
+            Reason = cancelReason
+        });
+
+        var result = await SaveGuardedAsync(report.Id, ct);
+        if (result.Succeeded)
+            logger.LogInformation("User {UserId} cancelled lost report {ReportId}", userId, report.Id);
+        return result;
+    }
+
     // ------------------------------------------------------------------ helpers
 
     private async Task<string?> WhyCannotReportAsync(CheckedBag bag, CancellationToken ct)

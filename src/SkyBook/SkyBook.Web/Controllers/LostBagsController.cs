@@ -87,6 +87,23 @@ public class LostBagsController(ILostBagReportService reportService) : Controlle
         return View(form);
     }
 
+    /// <summary>Cancels the report (allowed before Paid). The form lives on the report page.</summary>
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> Cancel([Bind(Prefix = "Cancel")] CancelLostBagReportViewModel form, CancellationToken ct)
+    {
+        if (!ModelState.IsValid)
+        {
+            TempData["Error"] = ModelState.Values.SelectMany(v => v.Errors).First().ErrorMessage;
+            return RedirectToAction(nameof(Details), new { id = form.ReportId });
+        }
+
+        var result = await reportService.CancelAsync(form, UserId, ct);
+        if (result.IsNotFound) return NotFound();
+        if (result.Succeeded) TempData["Success"] = "Your report was cancelled and the baggage team has been informed.";
+        else TempData["Error"] = result.Error;
+        return RedirectToAction(nameof(Details), new { id = form.ReportId });
+    }
+
     /// <summary>Report tracking page (SB-11).</summary>
     public IActionResult Details(Guid id) => RedirectToAction(nameof(Index));
 }

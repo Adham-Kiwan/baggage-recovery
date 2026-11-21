@@ -25,4 +25,7 @@ public interface ILostBagReportService
 
     /// <summary>Saves the edited details (only before Verified) and publishes LostBagReportUpdated.</summary>
     Task<ServiceResult> UpdateAsync(EditLostBagReportViewModel form, string userId, CancellationToken ct = default);
+
+    /// <summary>Cancels the report (only before Paid): status Cancelled + history, publishes LostBagReportCancelled.</summary>
+    Task<ServiceResult> CancelAsync(CancelLostBagReportViewModel form, string userId, CancellationToken ct = default);
 }
