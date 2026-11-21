@@ -20,8 +20,9 @@ Edited only through `shared/*` branches merged by PR. See `docs/progress/README.
 - [ ] **SH-09** Create the GitHub repo, push `main`, protect `main` (PR required), add Hassan Kleit as collaborator
   - Accept: both laptops can clone; `docker compose up --build` works on Hassan's machine too.
   - Notes: done by the humans (needs their GitHub accounts).
-- [ ] **SH-10** Contract addition: `LostBagReportCancelled` (SkyBook → BagTrace, key `lostreport.cancelled`)
+- [x] **SH-10** Contract addition: `LostBagReportCancelled` (SkyBook → BagTrace, key `lostreport.cancelled`)
   - Accept: record in Contracts, catalogue + DECISIONS updated, both apps build. (Needed by SB-10 / BT-07.)
+  - Notes: done 2026-11-21. `LostBagReportCancelled { ReportId, Reason? }` in `FromSkyBook`; no new binding (`lostreport.#` already routes it to `bagtrace.inbox`); D-012.
 - [x] **SH-11** Shared demo seed conventions: same demo passenger, flights and bag tags assumed by both apps' seeders
   - Accept: a table in `docs/demo-data.md` that both seeders follow (e.g. tag `SB100001` = demo passenger on SB101).
   - Notes: done 2026-11-21. Each app seeds only its own DB; seeded bags reach BagTrace via `BagCheckedIn` (no ExpectedBag seed in BagTrace). Tags SB100000–SB199999 reserved for seeds.
