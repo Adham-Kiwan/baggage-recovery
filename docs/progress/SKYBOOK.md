@@ -5,26 +5,26 @@ Owner: Adham Kiwan. Only SkyBook sessions edit this file. Format: see `docs/prog
 **Current milestone: M2 (Core CRUD)**
 
 ## M2 · Core CRUD
-- [ ] **SB-01** Domain model + repository/service skeleton · deps: none
+- [~] (2026-11-21) **SB-01** Domain model + repository/service skeleton · deps: none
   - Accept: entities `Flight`, `Booking`, `CheckedBag` in `Models/Entities` with enums/statuses; Fluent config
     (lengths, unique `TagNumber`, unique flight number + departure); `IFlightRepository`/`IBookingRepository` + services
     registered in DI; migration `AddFlightsAndBookings` applies cleanly.
-- [ ] **SB-02** Passenger profile at registration · deps: none
+- [~] (2026-11-21) **SB-02** Passenger profile at registration · deps: none
   - Accept: scaffold the Identity Register/Manage pages; FullName + PhoneNumber required at registration; new users get the
     `Passenger` role automatically; the navbar shows the FullName.
-- [ ] **SB-03** SkyBook layout & landing page · deps: none
+- [~] (2026-11-21) **SB-03** SkyBook layout & landing page · deps: none
   - Accept: branded navbar/footer, a landing page with a flight search form (origin, destination, date), role-aware nav
     (Admin: Flights, Diagnostics; Passenger: My Trips, Lost Bags), responsive at phone width.
-- [ ] **SB-04** Admin flight management (CRUD) · deps: SB-01
+- [~] (2026-11-21) **SB-04** Admin flight management (CRUD) · deps: SB-01
   - Accept: `[Authorize(Roles="Admin")]` list/create/edit/delete with server + client validation (arrival after departure,
     capacity > 0, IATA codes 3 letters); a flight can't be deleted if it has bookings (friendly error).
-- [ ] **SB-05** Flight search & booking · deps: SB-01, SB-03
+- [~] (2026-11-21) **SB-05** Flight search & booking · deps: SB-01, SB-03
   - Accept: search by route/date shows seats left; a Passenger books (capacity enforced, no double booking of the same flight);
     "My Trips" lists the user's bookings; cancel a booking before departure.
-- [ ] **SB-06** Bag check-in → `BagCheckedIn` · deps: SB-05
+- [~] (2026-11-21) **SB-06** Bag check-in → `BagCheckedIn` · deps: SB-05
   - Accept: from a booking, add 1–3 bags (type, color, weight, description); a unique tag `SB` + 6 digits is generated;
     each bag publishes `BagCheckedIn` through the outbox (visible on Diagnostics as Published).
-- [ ] **SB-07** Seed demo data · deps: SB-01, SH-11
+- [~] (2026-11-21) **SB-07** Seed demo data · deps: SB-01, SH-11
   - Accept: on startup (Development only) seed ~10 flights, a demo passenger with a booking and a checked bag,
     following `docs/demo-data.md`. Idempotent (no duplicates on restart).
 
