@@ -1,0 +1,130 @@
+using System.ComponentModel.DataAnnotations;
+using BaggageRecovery.Contracts;
+using SkyBook.Web.Models.Entities;
+
+namespace SkyBook.Web.Models.ViewModels;
+
+/// <summary>
+/// The bag details the passenger can give (and later correct). Shared by the "report" and "edit" forms, so both
+/// validate the same way. Type and colour use the same fixed lists as check-in, because BagTrace's matching compares them.
+/// </summary>
+public abstract class LostBagDetailsFormViewModel
+{
+    [Required(ErrorMessage = "Choose the bag type.")]
+    [Display(Name = "Bag type")]
+    public BagType? BagType { get; set; }
+
+    [Required(ErrorMessage = "Choose the main colour.")]
+    [StringLength(30)]
+    [Display(Name = "Main colour")]
+    public string? Color { get; set; }
+
+    [StringLength(50, ErrorMessage = "Brand can be at most 50 characters.")]
+    [Display(Name = "Brand (optional)")]
+    public string? Brand { get; set; }
+
+    [Required(ErrorMessage = "Describe the bag so staff can recognise it.")]
+    [StringLength(1000, MinimumLength = 10, ErrorMessage = "Description must be between 10 and 1000 characters.")]
+    [Display(Name = "Description (marks, stickers, contents…)")]
+    public string? Description { get; set; }
+
+    [StringLength(100, ErrorMessage = "Last seen location can be at most 100 characters.")]
+    [Display(Name = "Where did you last see it? (optional)")]
+    public string? LastSeenLocation { get; set; }
+
+    // ---- Read-only info shown above the form (not posted; filled by the service) ----
+    public string TagNumber { get; set; } = "";
+    public string FlightLabel { get; set; } = "";
+}
+
+/// <summary>"Report a lost bag" form (SB-09). Publishes LostBagReported.</summary>
+public class ReportLostBagViewModel : LostBagDetailsFormViewModel
+{
+    [Required]
+    public Guid? CheckedBagId { get; set; }
+
+    [Required(ErrorMessage = "Enter a phone number we can reach you on.")]
+    [Phone, StringLength(20, MinimumLength = 6)]
+    [RegularExpression(@"^\+?[0-9 ()-]{6,20}$", ErrorMessage = "Use digits, spaces, dashes and an optional leading +.")]
+    [Display(Name = "Contact phone")]
+    public string? ContactPhone { get; set; }
+}
+
+/// <summary>"Edit report" form (SB-09). Publishes LostBagReportUpdated. Allowed while the status is before Verified.</summary>
+public class EditLostBagReportViewModel : LostBagDetailsFormViewModel
+{
+    public Guid ReportId { get; set; }
+}
+
+/// <summary>One of the passenger's checked bags on the "which bag did you lose?" page.</summary>
+public class ReportableBagViewModel
+{
+    public Guid BagId { get; init; }
+    public string TagNumber { get; init; } = "";
+    public BagType BagType { get; init; }
+    public string Color { get; init; } = "";
+    public string? Description { get; init; }
+    public string FlightNumber { get; init; } = "";
+    public string Route { get; init; } = "";
+    public DateTime DepartureUtc { get; init; }
+
+    /// <summary>Why this bag can't be reported now (null = it can).</summary>
+    public string? BlockedReason { get; init; }
+    public bool CanReport => BlockedReason is null;
+}
+
+/// <summary>One row of "Lost Bags" (SB-11).</summary>
+public class LostBagReportSummaryViewModel
+{
+    public Guid ReportId { get; init; }
+    public string TagNumber { get; init; } = "";
+    public BagType BagType { get; init; }
+    public string Color { get; init; } = "";
+    public string FlightNumber { get; init; } = "";
+    public string Route { get; init; } = "";
+    public LostReportStatus Status { get; init; }
+    public DateTime CreatedAtUtc { get; init; }
+    public DateTime UpdatedAtUtc { get; init; }
+}
+
+/// <summary>One timeline entry on the report page.</summary>
+public class ReportTimelineEntryViewModel
+{
+    public LostReportStatus Status { get; init; }
+    public string? Note { get; init; }
+    public string? ChangedBy { get; init; }
+    public HistorySource Source { get; init; }
+    public HistoryEntryKind Kind { get; init; }
+    public DateTime ChangedAtUtc { get; init; }
+
+    public bool IsDetailsUpdate => Kind == HistoryEntryKind.DetailsUpdated;
+}
+
+/// <summary>The report tracking page (SB-11): details, current status, next-step hint and timeline.</summary>
+public class LostBagReportDetailsViewModel : LostBagReportSummaryViewModel
+{
+    public string? Brand { get; init; }
+    public string Description { get; init; } = "";
+    public string? LastSeenLocation { get; init; }
+    public string ContactPhone { get; init; } = "";
+    public string ContactEmail { get; init; } = "";
+    public DateTime FlightDepartureUtc { get; init; }
+    public DateTime? CancelledAtUtc { get; init; }
+    public List<ReportTimelineEntryViewModel> Timeline { get; init; } = [];
+
+    public bool CanEdit { get; init; }
+    public bool CanCancel { get; init; }
+
+    /// <summary>The (empty) cancel form shown on the page.</summary>
+    public CancelLostBagReportViewModel Cancel { get; set; } = new();
+}
+
+/// <summary>Cancel form (SB-10). Publishes LostBagReportCancelled. Allowed while the status is before Paid.</summary>
+public class CancelLostBagReportViewModel
+{
+    public Guid ReportId { get; set; }
+
+    [StringLength(300, ErrorMessage = "Reason can be at most 300 characters.")]
+    [Display(Name = "Reason (optional)")]
+    public string? Reason { get; set; }
+}

@@ -20,12 +20,14 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<Flight> Flights => Set<Flight>();
     public DbSet<Booking> Bookings => Set<Booking>();
     public DbSet<CheckedBag> CheckedBags => Set<CheckedBag>();
+    public DbSet<LostBagReport> LostBagReports => Set<LostBagReport>();
+    public DbSet<ReportStatusHistory> ReportStatusHistory => Set<ReportStatusHistory>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
         builder.ApplyMessagingEntities();
-        // Picks up every IEntityTypeConfiguration<T> in Data/Configurations (Flight, Booking, CheckedBag).
+        // Picks up every IEntityTypeConfiguration<T> in Data/Configurations (Flight, Booking, CheckedBag, LostBagReport, ReportStatusHistory).
         builder.ApplyConfigurationsFromAssembly(typeof(ApplicationDbContext).Assembly);
     }
 }

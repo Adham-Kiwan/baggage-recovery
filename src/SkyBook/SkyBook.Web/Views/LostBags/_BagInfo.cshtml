@@ -1,0 +1,12 @@
+@model SkyBook.Web.Models.ViewModels.LostBagDetailsFormViewModel
+<div class="d-flex flex-wrap align-items-center gap-3 p-3 mb-3 rounded bg-brand-light">
+    <i class="bi bi-tag fs-4 text-brand" aria-hidden="true"></i>
+    <div>
+        <div class="small text-muted">Bag tag</div>
+        <div class="tag-number">@Model.TagNumber</div>
+    </div>
+    <div>
+        <div class="small text-muted">Flight</div>
+        <div class="small fw-semibold">@Model.FlightLabel</div>
+    </div>
+</div>

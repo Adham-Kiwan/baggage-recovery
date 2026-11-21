@@ -62,6 +62,7 @@ public class BookingService(
             BookedAtUtc = b.BookedAtUtc,
             Bags = b.Bags.Select(bag => new CheckedBagViewModel
             {
+                BagId = bag.Id,
                 TagNumber = bag.TagNumber,
                 BagType = bag.BagType,
                 Color = bag.Color,

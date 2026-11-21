@@ -1,11 +1,114 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using SkyBook.Web.Models.ViewModels;
+using SkyBook.Web.Services;
 
 namespace SkyBook.Web.Controllers;
 
-/// <summary>Placeholder for the lost-bag workflow (Milestone 3: SB-09 / SB-11). Linked from the passenger nav.</summary>
+/// <summary>
+/// The passenger's lost-bag reports: report, follow, edit, cancel. Thin on purpose: every rule lives in
+/// <see cref="ILostBagReportService"/>, which receives the current user id so a passenger only ever sees their own reports.
+/// </summary>
 [Authorize(Roles = "Passenger")]
-public class LostBagsController : Controller
+public class LostBagsController(ILostBagReportService reportService) : Controller
 {
-    public IActionResult Index() => View();
+    private string UserId => User.FindFirstValue(ClaimTypes.NameIdentifier)!;
+
+    /// <summary>"Lost Bags": the passenger's reports (SB-11).</summary>
+    public async Task<IActionResult> Index(CancellationToken ct) =>
+        View(await reportService.GetMyReportsAsync(UserId, ct));
+
+    /// <summary>
+    /// Step 1 (no bagId): choose which checked bag is missing. Step 2 (bagId): the report form, pre-filled from check-in.
+    /// </summary>
+    [HttpGet]
+    public async Task<IActionResult> Create(Guid? bagId, CancellationToken ct)
+    {
+        if (bagId is null) return View("ChooseBag", await reportService.GetReportableBagsAsync(UserId, ct));
+
+        var result = await reportService.GetNewReportFormAsync(bagId.Value, UserId, ct);
+        if (result.IsNotFound) return NotFound();
+        if (!result.Succeeded)
+        {
+            TempData["Error"] = result.Error;
+            return RedirectToAction(nameof(Create), new { bagId = (Guid?)null });
+        }
+        return View(result.Value);
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> Create(ReportLostBagViewModel form, CancellationToken ct)
+    {
+        if (ModelState.IsValid)
+        {
+            var result = await reportService.CreateAsync(form, UserId, ct);
+            if (result.IsNotFound) return NotFound();
+            if (result.Succeeded)
+            {
+                TempData["Success"] = "Your report was sent to the airport baggage team. You can follow it here.";
+                return RedirectToAction(nameof(Details), new { id = result.Value });
+            }
+            ModelState.AddModelError(string.Empty, result.Error!);
+        }
+
+        if ((await reportService.FillBagInfoAsync(form, UserId, ct)).IsNotFound) return NotFound();
+        return View(form);
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Edit(Guid id, CancellationToken ct)
+    {
+        var result = await reportService.GetEditFormAsync(id, UserId, ct);
+        if (result.IsNotFound) return NotFound();
+        if (!result.Succeeded)
+        {
+            TempData["Error"] = result.Error;
+            return RedirectToAction(nameof(Details), new { id });
+        }
+        return View(result.Value);
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> Edit(EditLostBagReportViewModel form, CancellationToken ct)
+    {
+        if (ModelState.IsValid)
+        {
+            var result = await reportService.UpdateAsync(form, UserId, ct);
+            if (result.IsNotFound) return NotFound();
+            if (result.Succeeded)
+            {
+                TempData["Success"] = "Your report was updated and the baggage team has been informed.";
+                return RedirectToAction(nameof(Details), new { id = form.ReportId });
+            }
+            ModelState.AddModelError(string.Empty, result.Error!);
+        }
+
+        if ((await reportService.FillBagInfoAsync(form, UserId, ct)).IsNotFound) return NotFound();
+        return View(form);
+    }
+
+    /// <summary>Cancels the report (allowed before Paid). The form lives on the report page.</summary>
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> Cancel([Bind(Prefix = "Cancel")] CancelLostBagReportViewModel form, CancellationToken ct)
+    {
+        if (!ModelState.IsValid)
+        {
+            TempData["Error"] = ModelState.Values.SelectMany(v => v.Errors).First().ErrorMessage;
+            return RedirectToAction(nameof(Details), new { id = form.ReportId });
+        }
+
+        var result = await reportService.CancelAsync(form, UserId, ct);
+        if (result.IsNotFound) return NotFound();
+        if (result.Succeeded) TempData["Success"] = "Your report was cancelled and the baggage team has been informed.";
+        else TempData["Error"] = result.Error;
+        return RedirectToAction(nameof(Details), new { id = form.ReportId });
+    }
+
+    /// <summary>Report tracking page: status badge, next-step hint, timeline (SB-11), updated live by SignalR (SB-13).</summary>
+    public async Task<IActionResult> Details(Guid id, CancellationToken ct)
+    {
+        var report = await reportService.GetMyReportAsync(id, UserId, ct);
+        return report is null ? NotFound() : View(report); // someone else's report id also gives 404
+    }
 }

@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "skybook",
+      "runtimeExecutable": "dotnet",
+      "runtimeArgs": ["run", "--project", "src/SkyBook/SkyBook.Web", "--launch-profile", "http"],
+      "port": 5001
+    }
+  ]
+}

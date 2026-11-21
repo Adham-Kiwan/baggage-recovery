@@ -93,6 +93,15 @@
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>
+    @if (User.IsInRole("Passenger"))
+    {
+        @* SB-13: live report updates. SignalR client pinned to 8.0.7 with a Subresource Integrity hash. *@
+        <div class="toast-container position-fixed bottom-0 end-0 p-3" id="live-toasts"></div>
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.7/signalr.min.js"
+                integrity="sha384-mU1xC5yC2LldSW74Rj1Ax8wPiLw/28V5eh51uKJMlBbRVsOtUYd4xyzNsgIAJARB"
+                crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+        <script src="~/js/passenger-live.js" asp-append-version="true"></script>
+    }
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

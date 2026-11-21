@@ -483,6 +483,128 @@ namespace SkyBook.Web.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SkyBook.Web.Models.Entities.LostBagReport", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("BagType")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<string>("Brand")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<DateTime?>("CancelledAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("CheckedBagId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Color")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("ContactPhone")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<DateTime?>("LastBagTraceStatusAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("LastSeenLocation")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CheckedBagId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_LostBagReports_CheckedBagId_Open")
+                        .HasFilter("[Status] <> 'Closed' AND [Status] <> 'Rejected' AND [Status] <> 'Cancelled'");
+
+                    b.HasIndex("UserId", "CreatedAtUtc");
+
+                    b.ToTable("LostBagReports", (string)null);
+                });
+
+            modelBuilder.Entity("SkyBook.Web.Models.Entities.ReportStatusHistory", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("ChangedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ChangedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)");
+
+                    b.Property<Guid?>("MessageId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<Guid>("ReportId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ReportId", "ChangedAtUtc");
+
+                    b.ToTable("ReportStatusHistory", (string)null);
+                });
+
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<string>", b =>
                 {
                     b.HasOne("Microsoft.AspNetCore.Identity.IdentityRole", null)
@@ -564,6 +686,36 @@ namespace SkyBook.Web.Data.Migrations
                     b.Navigation("Booking");
                 });
 
+            modelBuilder.Entity("SkyBook.Web.Models.Entities.LostBagReport", b =>
+                {
+                    b.HasOne("SkyBook.Web.Models.Entities.CheckedBag", "CheckedBag")
+                        .WithMany()
+                        .HasForeignKey("CheckedBagId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SkyBook.Web.Models.ApplicationUser", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("CheckedBag");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("SkyBook.Web.Models.Entities.ReportStatusHistory", b =>
+                {
+                    b.HasOne("SkyBook.Web.Models.Entities.LostBagReport", "Report")
+                        .WithMany("History")
+                        .HasForeignKey("ReportId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Report");
+                });
+
             modelBuilder.Entity("SkyBook.Web.Models.Entities.Booking", b =>
                 {
                     b.Navigation("Bags");
@@ -572,6 +724,11 @@ namespace SkyBook.Web.Data.Migrations
             modelBuilder.Entity("SkyBook.Web.Models.Entities.Flight", b =>
                 {
                     b.Navigation("Bookings");
+                });
+
+            modelBuilder.Entity("SkyBook.Web.Models.Entities.LostBagReport", b =>
+                {
+                    b.Navigation("History");
                 });
 #pragma warning restore 612, 618
         }

@@ -1,0 +1,28 @@
+using SkyBook.Web.Models.Entities;
+
+namespace SkyBook.Web.Repositories;
+
+/// <summary>EF queries for lost-bag reports and their status history.</summary>
+public interface ILostBagReportRepository
+{
+    /// <summary>All reports of one user, newest first, with bag + flight loaded (read-only).</summary>
+    Task<List<LostBagReport>> ListForUserAsync(string userId, CancellationToken ct = default);
+
+    /// <summary>The report only if it belongs to <paramref name="userId"/>, with bag, flight and history (tracked).</summary>
+    Task<LostBagReport?> GetForUserAsync(Guid reportId, string userId, CancellationToken ct = default);
+
+    /// <summary>Lookup by id regardless of owner. Only for message handlers (BagTrace refers to reports by id). Includes the bag (for its tag).</summary>
+    Task<LostBagReport?> GetByIdAsync(Guid reportId, CancellationToken ct = default);
+
+    /// <summary>The user's checked bag (with booking + flight), or null if it isn't theirs.</summary>
+    Task<CheckedBag?> GetBagForUserAsync(Guid bagId, string userId, CancellationToken ct = default);
+
+    /// <summary>All bags of the user's confirmed bookings, with booking + flight (for the "which bag?" dropdown).</summary>
+    Task<List<CheckedBag>> ListBagsForUserAsync(string userId, CancellationToken ct = default);
+
+    /// <summary>Ids of the bags that currently have an open (not final) report.</summary>
+    Task<HashSet<Guid>> GetBagIdsWithOpenReportAsync(IEnumerable<Guid> bagIds, CancellationToken ct = default);
+
+    void Add(LostBagReport report);
+    void AddHistory(ReportStatusHistory entry);
+}

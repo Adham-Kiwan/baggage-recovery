@@ -1,0 +1,5 @@
+@model BaggageRecovery.Contracts.LostReportStatus
+@using SkyBook.Web.Helpers
+<span class="badge @LostReportStatusDisplay.BadgeClass(Model)" data-status="@Model">
+    <i class="bi @LostReportStatusDisplay.Icon(Model) me-1" aria-hidden="true"></i>@LostReportStatusDisplay.Label(Model)
+</span>

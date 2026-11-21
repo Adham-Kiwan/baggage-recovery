@@ -1,12 +1,15 @@
 using System.Text.Json;
 using BaggageRecovery.Contracts.Events.Diagnostics;
+using BaggageRecovery.Contracts.Events.FromBagTrace;
 using BaggageRecovery.Messaging;
 using SkyBook.Web.Data;
+using SkyBook.Web.Hubs;
 using SkyBook.Web.Messaging.Handlers;
 using SkyBook.Web.Models;
 using SkyBook.Web.Repositories;
 using SkyBook.Web.Services;
 using SkyBook.Web.Services.Identity;
+using SkyBook.Web.Services.Realtime;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -24,7 +27,13 @@ builder.Host.UseSerilog((context, logger) => logger
 // ---- Database (SkyBookDb, owned by SkyBook only) ----
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
     ?? throw new InvalidOperationException("Connection string 'DefaultConnection' not found.");
-builder.Services.AddDbContext<ApplicationDbContext>(options => options.UseSqlServer(connectionString));
+// AfterCommitInterceptor is scoped (one per request / consumed message): it runs queued SignalR pushes only after
+// the transaction commits (SB-13). The (sp, options) overload resolves it from the same scope as the DbContext.
+builder.Services.AddScoped<AfterCommitInterceptor>();
+builder.Services.AddScoped<IAfterCommitActions>(sp => sp.GetRequiredService<AfterCommitInterceptor>());
+builder.Services.AddDbContext<ApplicationDbContext>((sp, options) => options
+    .UseSqlServer(connectionString)
+    .AddInterceptors(sp.GetRequiredService<AfterCommitInterceptor>()));
 builder.Services.AddDatabaseDeveloperPageExceptionFilter();
 
 // ---- Identity with roles ----
@@ -38,6 +47,7 @@ builder.Services.AddDefaultIdentity<ApplicationUser>(options =>
     .AddClaimsPrincipalFactory<AppClaimsPrincipalFactory>(); // puts FullName in the cookie (after AddRoles, which replaces the factory)
 
 builder.Services.AddControllersWithViews();
+builder.Services.AddSignalR(); // PassengerHub: live report updates (SB-13)
 
 // ---- App layers (all scoped = one instance per HTTP request, sharing the request's DbContext) ----
 builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
@@ -45,10 +55,14 @@ builder.Services.AddScoped<IFlightRepository, FlightRepository>();
 builder.Services.AddScoped<IBookingRepository, BookingRepository>();
 builder.Services.AddScoped<IFlightService, FlightService>();
 builder.Services.AddScoped<IBookingService, BookingService>();
+builder.Services.AddScoped<ILostBagReportRepository, LostBagReportRepository>();
+builder.Services.AddScoped<ILostBagReportService, LostBagReportService>();
+builder.Services.AddScoped<IPassengerNotifier, PassengerNotifier>();
 
 // ---- RabbitMQ messaging: outbox publisher + inbox consumer (BackgroundServices) ----
 builder.Services.AddRabbitMqMessaging<ApplicationDbContext>(builder.Configuration)
-    .AddHandler<PongReplied, PongRepliedHandler>();
+    .AddHandler<PongReplied, PongRepliedHandler>()
+    .AddHandler<LostReportStatusChanged, LostReportStatusChangedHandler>();
 
 // ---- Health checks: database + RabbitMQ (rabbitmq check is added by AddRabbitMqMessaging) ----
 builder.Services.AddHealthChecks().AddDbContextCheck<ApplicationDbContext>("database");
@@ -94,5 +108,7 @@ app.MapControllerRoute(
 
 app.MapRazorPages()
    .WithStaticAssets();
+
+app.MapHub<PassengerHub>(PassengerHub.Path);
 
 app.Run();
