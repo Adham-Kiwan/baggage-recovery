@@ -6,6 +6,7 @@ using SkyBook.Web.Messaging.Handlers;
 using SkyBook.Web.Models;
 using SkyBook.Web.Repositories;
 using SkyBook.Web.Services;
+using SkyBook.Web.Services.Identity;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -33,7 +34,8 @@ builder.Services.AddDefaultIdentity<ApplicationUser>(options =>
         options.Password.RequiredLength = 8;
     })
     .AddRoles<IdentityRole>()
-    .AddEntityFrameworkStores<ApplicationDbContext>();
+    .AddEntityFrameworkStores<ApplicationDbContext>()
+    .AddClaimsPrincipalFactory<AppClaimsPrincipalFactory>(); // puts FullName in the cookie (after AddRoles, which replaces the factory)
 
 builder.Services.AddControllersWithViews();
 
