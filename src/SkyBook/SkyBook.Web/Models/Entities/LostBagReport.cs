@@ -45,4 +45,7 @@ public class LostBagReport
 
     /// <summary>SB-14: ownership questions from BagTrace (several rounds possible).</summary>
     public ICollection<VerificationRequest> Verifications { get; set; } = [];
+
+    /// <summary>SB-15: delivery quotes from BagTrace (the latest unexpired one is payable).</summary>
+    public ICollection<DeliveryQuote> Quotes { get; set; } = [];
 }

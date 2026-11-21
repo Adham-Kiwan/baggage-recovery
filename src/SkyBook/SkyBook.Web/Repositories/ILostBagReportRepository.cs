@@ -35,4 +35,11 @@ public interface ILostBagReportRepository
     Task<bool> VerificationExistsAsync(Guid verificationId, CancellationToken ct = default);
 
     void AddVerification(VerificationRequest verification);
+
+    // ---- SB-15: delivery quotes ----
+
+    /// <summary>True if BagTrace's quote with this id is already stored.</summary>
+    Task<bool> QuoteExistsAsync(Guid quoteId, CancellationToken ct = default);
+
+    void AddQuote(DeliveryQuote quote);
 }

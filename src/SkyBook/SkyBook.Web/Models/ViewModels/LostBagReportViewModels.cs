@@ -131,6 +131,25 @@ public class LostBagReportDetailsViewModel : LostBagReportSummaryViewModel
 
     /// <summary>The answer form (keeps the posted text + errors when the server rejects it).</summary>
     public AnswerVerificationViewModel AnswerForm { get; set; } = new();
+
+    // ---- SB-15: delivery quote / pickup ----
+
+    /// <summary>Destination airport of the flight (where a bag ready for pickup waits).</summary>
+    public string DestinationAirport { get; init; } = "";
+
+    /// <summary>The latest quote, if any (with whether/why it can't be paid).</summary>
+    public QuoteViewModel? LatestQuote { get; init; }
+
+    /// <summary>"Pay for home delivery" form (address + phone).</summary>
+    public DeliveryFormViewModel DeliveryForm { get; set; } = new();
+
+    /// <summary>Delivery has been paid (SkyBook's own fact; then the payment summary replaces the quote).</summary>
+    public bool IsPaid { get; init; }
+
+    public bool ShowPickupInstructions => Status == BaggageRecovery.Contracts.LostReportStatus.ReadyForPickup;
+
+    /// <summary>Show the quote card: there is a quote, it isn't paid, the bag isn't waiting for pickup, the report is open.</summary>
+    public bool ShowQuote => LatestQuote is not null && !IsPaid && !ShowPickupInstructions && !IsFinal;
 }
 
 /// <summary>Cancel form (SB-10). Publishes LostBagReportCancelled. Allowed while the status is before Paid.</summary>

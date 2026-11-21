@@ -434,6 +434,55 @@ namespace SkyBook.Web.Data.Migrations
                     b.ToTable("CheckedBags", (string)null);
                 });
 
+            modelBuilder.Entity("SkyBook.Web.Models.Entities.DeliveryQuote", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("decimal(10,2)");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("nchar(3)")
+                        .IsFixedLength();
+
+                    b.Property<DateTime>("EstimatedDeliveryUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("ExpiresAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("IssuedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("MessageId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("QuoteId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ReportId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("QuoteId")
+                        .IsUnique();
+
+                    b.HasIndex("ReportId", "IssuedAtUtc");
+
+                    b.ToTable("DeliveryQuotes", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_DeliveryQuotes_Amount", "[Amount] > 0");
+                        });
+                });
+
             modelBuilder.Entity("SkyBook.Web.Models.Entities.Flight", b =>
                 {
                     b.Property<int>("Id")
@@ -728,6 +777,17 @@ namespace SkyBook.Web.Data.Migrations
                     b.Navigation("Booking");
                 });
 
+            modelBuilder.Entity("SkyBook.Web.Models.Entities.DeliveryQuote", b =>
+                {
+                    b.HasOne("SkyBook.Web.Models.Entities.LostBagReport", "Report")
+                        .WithMany("Quotes")
+                        .HasForeignKey("ReportId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Report");
+                });
+
             modelBuilder.Entity("SkyBook.Web.Models.Entities.LostBagReport", b =>
                 {
                     b.HasOne("SkyBook.Web.Models.Entities.CheckedBag", "CheckedBag")
@@ -782,6 +842,8 @@ namespace SkyBook.Web.Data.Migrations
             modelBuilder.Entity("SkyBook.Web.Models.Entities.LostBagReport", b =>
                 {
                     b.Navigation("History");
+
+                    b.Navigation("Quotes");
 
                     b.Navigation("Verifications");
                 });

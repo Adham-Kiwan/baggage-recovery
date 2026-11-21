@@ -84,7 +84,34 @@ public class LostBagReportService(
             {
                 ReportId = r.Id,
                 VerificationId = LostReportRules.AnswerableQuestion(r.Status, r.Verifications)?.VerificationId ?? Guid.Empty
+            },
+            DestinationAirport = flight.Destination,
+            IsPaid = IsPaid(r),
+            LatestQuote = BuildLatestQuote(r),
+            DeliveryForm = new DeliveryFormViewModel
+            {
+                ReportId = r.Id,
+                QuoteId = LostReportRules.LatestQuote(r.Quotes)?.QuoteId ?? Guid.Empty,
+                ContactPhone = r.ContactPhone
             }
+        };
+    }
+
+    private static bool IsPaid(LostBagReport r) => LostReportRules.PaidStatuses.Contains(r.Status);
+
+    private static QuoteViewModel? BuildLatestQuote(LostBagReport r)
+    {
+        var q = LostReportRules.LatestQuote(r.Quotes);
+        if (q is null) return null;
+        return new QuoteViewModel
+        {
+            QuoteId = q.QuoteId,
+            Amount = q.Amount,
+            Currency = q.Currency,
+            EstimatedDeliveryUtc = q.EstimatedDeliveryUtc,
+            ExpiresAtUtc = q.ExpiresAtUtc,
+            IssuedAtUtc = q.IssuedAtUtc,
+            BlockedReason = LostReportRules.WhyCannotPay(r.Status, IsPaid(r), q, r.Quotes, DateTime.UtcNow)
         };
     }
 

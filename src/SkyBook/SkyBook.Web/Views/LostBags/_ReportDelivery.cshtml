@@ -1,0 +1,64 @@
+@model SkyBook.Web.Models.ViewModels.LostBagReportDetailsViewModel
+@using SkyBook.Web.Helpers
+@* SB-15: pickup instructions, or the latest delivery quote with the "Pay for home delivery" form.
+   Whether the quote is payable comes from LostReportRules.WhyCannotPay (checked again on every POST). *@
+@if (Model.ShowPickupInstructions)
+{
+    <div class="card border-0 shadow-sm mb-4 border-start border-4 border-primary" id="pickup-card">
+        <div class="card-body">
+            <h2 class="h5 mb-3"><i class="bi bi-shop me-2 text-brand" aria-hidden="true"></i>Collect your bag</h2>
+            <p class="small mb-2">Your bag is waiting at the <strong>SkyBook baggage service desk</strong> in the arrivals hall of
+                <strong>@Model.DestinationAirport</strong> airport.</p>
+            <ul class="small mb-0">
+                <li>Bring a photo ID and your bag tag number <span class="tag-number">@Model.TagNumber</span>.</li>
+                <li>The desk is open daily from 06:00 to 23:00 local time.</li>
+                <li>Someone else can collect it with a signed note from you and a copy of your ID.</li>
+            </ul>
+        </div>
+    </div>
+}
+else if (Model.ShowQuote)
+{
+    var q = Model.LatestQuote!;
+    <div class="card border-0 shadow-sm mb-4 @(q.IsPayable ? "border-start border-4 border-warning" : "")" id="quote-card">
+        <div class="card-body">
+            <h2 class="h5 mb-3"><i class="bi bi-truck me-2 text-brand" aria-hidden="true"></i>Home delivery</h2>
+            <div class="d-flex flex-wrap align-items-baseline gap-2 mb-2">
+                <span class="fs-3 fw-bold">@Money.Format(q.Amount, q.Currency)</span>
+                <span class="small text-muted">delivery fee</span>
+            </div>
+            <dl class="row small mb-3">
+                <dt class="col-5">Estimated delivery</dt><dd class="col-7">@q.EstimatedDeliveryUtc.ToString("dd MMM yyyy HH:mm") UTC</dd>
+                <dt class="col-5">Quote valid until</dt><dd class="col-7">@(q.ExpiresAtUtc is { } exp ? exp.ToString("dd MMM yyyy HH:mm") + " UTC" : "until replaced")</dd>
+            </dl>
+
+            @if (q.IsPayable)
+            {
+                <form asp-controller="Payments" asp-action="Start" method="post" novalidate data-preserve-input>
+                    <input type="hidden" asp-for="DeliveryForm.ReportId" />
+                    <input type="hidden" asp-for="DeliveryForm.QuoteId" />
+                    <span asp-validation-for="DeliveryForm" class="text-danger small d-block mb-2"></span>
+                    <div class="mb-2">
+                        <label asp-for="DeliveryForm.DeliveryAddress" class="form-label small"></label>
+                        <textarea asp-for="DeliveryForm.DeliveryAddress" class="form-control form-control-sm" rows="2" maxlength="300"
+                                  autocomplete="street-address" placeholder="e.g. 12 Rue Clemenceau, Hamra, Beirut 1103"></textarea>
+                        <span asp-validation-for="DeliveryForm.DeliveryAddress" class="text-danger small"></span>
+                    </div>
+                    <div class="mb-3">
+                        <label asp-for="DeliveryForm.ContactPhone" class="form-label small"></label>
+                        <input asp-for="DeliveryForm.ContactPhone" class="form-control form-control-sm" maxlength="20" autocomplete="tel" />
+                        <span asp-validation-for="DeliveryForm.ContactPhone" class="text-danger small"></span>
+                    </div>
+                    <button type="submit" class="btn btn-primary w-100 js-submit-once">
+                        <i class="bi bi-credit-card me-1" aria-hidden="true"></i>Pay for home delivery
+                    </button>
+                    <p class="small text-muted mt-2 mb-0"><i class="bi bi-shield-lock me-1" aria-hidden="true"></i>You'll be sent to our payment partner FakePay to pay securely.</p>
+                </form>
+            }
+            else
+            {
+                <div class="alert alert-warning small mb-0" role="status">@q.BlockedReason</div>
+            }
+        </div>
+    </div>
+}

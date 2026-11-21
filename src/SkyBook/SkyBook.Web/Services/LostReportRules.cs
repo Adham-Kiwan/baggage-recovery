@@ -74,6 +74,42 @@ public static class LostReportRules
             : "This question was replaced by a newer one from the baggage team. Please answer the latest question.";
     }
 
+    // ---- SB-15 / SB-16: delivery payment ----
+
+    /// <summary>Delivery can be paid once staff verified the bag (whether or not BagTrace has sent AwaitingPayment yet).</summary>
+    public static readonly IReadOnlySet<LostReportStatus> PayableStatuses = new HashSet<LostReportStatus>
+    {
+        LostReportStatus.Verified,
+        LostReportStatus.AwaitingPayment
+    };
+
+    /// <summary>Statuses that mean "delivery was paid": SkyBook never lets a paid report go back before Paid.</summary>
+    public static readonly IReadOnlySet<LostReportStatus> PaidStatuses = new HashSet<LostReportStatus>
+    {
+        LostReportStatus.Paid,
+        LostReportStatus.OutForDelivery,
+        LostReportStatus.Delivered
+    };
+
+    /// <summary>The newest quote by BagTrace's time (a late, older quote never replaces a newer one).</summary>
+    public static DeliveryQuote? LatestQuote(IEnumerable<DeliveryQuote> quotes) =>
+        quotes.OrderByDescending(q => q.IssuedAtUtc).ThenByDescending(q => q.Id).FirstOrDefault();
+
+    /// <summary>Null when this quote can be paid now, otherwise the reason (shown to the passenger).</summary>
+    public static string? WhyCannotPay(LostReportStatus status, bool alreadyPaid, DeliveryQuote quote,
+        IEnumerable<DeliveryQuote> allQuotes, DateTime nowUtc)
+    {
+        if (!IsOpen(status)) return "This report is closed and can no longer be changed.";
+        if (alreadyPaid || PaidStatuses.Contains(status)) return "Delivery for this report has already been paid.";
+        if (status == LostReportStatus.ReadyForPickup)
+            return "Your bag is ready for pickup at the airport, so home delivery isn't available.";
+        if (!PayableStatuses.Contains(status)) return "Delivery can be paid once the baggage team has verified your bag.";
+        if (LatestQuote(allQuotes) != quote) return "This quote was replaced by a newer one. Please use the latest quote.";
+        if (quote.IsExpired(nowUtc))
+            return $"This quote expired on {quote.ExpiresAtUtc:dd MMM yyyy HH:mm} UTC. The baggage team will send you a new one.";
+        return null;
+    }
+
     public static string? WhyCannotEdit(LostReportStatus status) => CanEdit(status)
         ? null
         : FinalStatuses.Contains(status)
