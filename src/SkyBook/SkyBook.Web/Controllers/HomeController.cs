@@ -1,15 +1,14 @@
 using System.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 using SkyBook.Web.Models;
+using SkyBook.Web.Models.ViewModels;
 
 namespace SkyBook.Web.Controllers;
 
 public class HomeController : Controller
 {
-    public IActionResult Index()
-    {
-        return View();
-    }
+    /// <summary>Landing page with the flight search form.</summary>
+    public IActionResult Index() => View(new FlightSearchViewModel());
 
     public IActionResult Privacy()
     {

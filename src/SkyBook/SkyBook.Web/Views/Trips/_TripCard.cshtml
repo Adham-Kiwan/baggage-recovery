@@ -1,0 +1,17 @@
+@model SkyBook.Web.Models.ViewModels.TripSummaryViewModel
+<div class="col-12 col-md-6">
+    <a asp-action="Details" asp-route-id="@Model.BookingId" class="card border-0 shadow-sm h-100 text-decoration-none text-reset">
+        <div class="card-body">
+            <div class="d-flex justify-content-between align-items-start mb-2">
+                <div>
+                    <span class="badge bg-brand-light text-brand">@Model.FlightNumber</span>
+                    <span class="small text-muted ms-1">@Model.Reference</span>
+                </div>
+                <partial name="_StatusBadge" model="Model" />
+            </div>
+            <div class="fs-5 flight-route">@Model.Origin <i class="bi bi-arrow-right" aria-hidden="true"></i> @Model.Destination</div>
+            <div class="small text-muted">@Model.DepartureUtc.ToString("ddd dd MMM yyyy, HH:mm") UTC · Seat @Model.SeatNumber</div>
+            <div class="small mt-2"><i class="bi bi-suitcase2 me-1" aria-hidden="true"></i>@Model.BagCount bag@(Model.BagCount == 1 ? "" : "s") checked in</div>
+        </div>
+    </a>
+</div>

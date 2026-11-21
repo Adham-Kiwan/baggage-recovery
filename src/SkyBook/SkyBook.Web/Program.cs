@@ -4,6 +4,9 @@ using BaggageRecovery.Messaging;
 using SkyBook.Web.Data;
 using SkyBook.Web.Messaging.Handlers;
 using SkyBook.Web.Models;
+using SkyBook.Web.Repositories;
+using SkyBook.Web.Services;
+using SkyBook.Web.Services.Identity;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -31,9 +34,17 @@ builder.Services.AddDefaultIdentity<ApplicationUser>(options =>
         options.Password.RequiredLength = 8;
     })
     .AddRoles<IdentityRole>()
-    .AddEntityFrameworkStores<ApplicationDbContext>();
+    .AddEntityFrameworkStores<ApplicationDbContext>()
+    .AddClaimsPrincipalFactory<AppClaimsPrincipalFactory>(); // puts FullName in the cookie (after AddRoles, which replaces the factory)
 
 builder.Services.AddControllersWithViews();
+
+// ---- App layers (all scoped = one instance per HTTP request, sharing the request's DbContext) ----
+builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
+builder.Services.AddScoped<IFlightRepository, FlightRepository>();
+builder.Services.AddScoped<IBookingRepository, BookingRepository>();
+builder.Services.AddScoped<IFlightService, FlightService>();
+builder.Services.AddScoped<IBookingService, BookingService>();
 
 // ---- RabbitMQ messaging: outbox publisher + inbox consumer (BackgroundServices) ----
 builder.Services.AddRabbitMqMessaging<ApplicationDbContext>(builder.Configuration)

@@ -1,0 +1,22 @@
+@model SkyBook.Web.Models.ViewModels.FlightSearchViewModel
+@* Reused by the landing page and the search results page. GET, so results can be bookmarked/shared. *@
+<form asp-controller="Search" asp-action="Index" method="get" class="row g-2 align-items-end flight-search" novalidate>
+    <div class="col-6 col-md-3">
+        <label asp-for="Origin" class="form-label small fw-semibold"></label>
+        <input asp-for="Origin" class="form-control text-uppercase" maxlength="3" placeholder="BEY" autocomplete="off" />
+        <span asp-validation-for="Origin" class="text-danger small"></span>
+    </div>
+    <div class="col-6 col-md-3">
+        <label asp-for="Destination" class="form-label small fw-semibold"></label>
+        <input asp-for="Destination" class="form-control text-uppercase" maxlength="3" placeholder="LHR" autocomplete="off" />
+        <span asp-validation-for="Destination" class="text-danger small"></span>
+    </div>
+    <div class="col-12 col-md-3">
+        <label asp-for="Date" class="form-label small fw-semibold"></label>
+        <input asp-for="Date" type="date" class="form-control" />
+        <span asp-validation-for="Date" class="text-danger small"></span>
+    </div>
+    <div class="col-12 col-md-3 d-grid">
+        <button type="submit" class="btn btn-primary"><i class="bi bi-search me-1" aria-hidden="true"></i>Search flights</button>
+    </div>
+</form>

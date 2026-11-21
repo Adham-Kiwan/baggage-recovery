@@ -1,8 +1,48 @@
-﻿@{
-    ViewData["Title"] = "Home Page";
+@model SkyBook.Web.Models.ViewModels.FlightSearchViewModel
+@{
+    ViewData["Title"] = "Book flights and track your bags";
 }
 
-<div class="text-center">
-    <h1 class="display-4">Welcome</h1>
-    <p>Learn about <a href="https://learn.microsoft.com/aspnet/core">building Web apps with ASP.NET Core</a>.</p>
-</div>
+<section class="hero rounded-4 p-4 p-md-5 mb-4 text-white">
+    <h1 class="display-6 fw-bold mb-2">Fly with SkyBook</h1>
+    <p class="lead mb-4">Book a seat, check in your bags, and if one goes missing, follow its recovery live.</p>
+    <div class="card border-0 shadow">
+        <div class="card-body">
+            <partial name="_FlightSearchForm" model="Model" />
+        </div>
+    </div>
+</section>
+
+<section class="row g-3 mb-4">
+    <div class="col-12 col-md-4">
+        <div class="card h-100 border-0 shadow-sm">
+            <div class="card-body">
+                <i class="bi bi-airplane fs-3 text-brand" aria-hidden="true"></i>
+                <h2 class="h6 mt-2">Book in seconds</h2>
+                <p class="small text-muted mb-0">Search by route and date and see the seats left on every flight.</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-12 col-md-4">
+        <div class="card h-100 border-0 shadow-sm">
+            <div class="card-body">
+                <i class="bi bi-suitcase2 fs-3 text-brand" aria-hidden="true"></i>
+                <h2 class="h6 mt-2">Check in your bags</h2>
+                <p class="small text-muted mb-0">Each bag gets a unique tag, shared instantly with the airport's baggage team.</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-12 col-md-4">
+        <div class="card h-100 border-0 shadow-sm">
+            <div class="card-body">
+                <i class="bi bi-geo-alt fs-3 text-brand" aria-hidden="true"></i>
+                <h2 class="h6 mt-2">Lost a bag?</h2>
+                <p class="small text-muted mb-0">Report it from My Trips and follow every step until it's back home.</p>
+            </div>
+        </div>
+    </div>
+</section>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

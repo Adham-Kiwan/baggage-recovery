@@ -1,5 +1,6 @@
 using BaggageRecovery.Messaging.Persistence;
 using SkyBook.Web.Models;
+using SkyBook.Web.Models.Entities;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
@@ -16,9 +17,15 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<InboxMessage> InboxMessages => Set<InboxMessage>();
     public DbSet<MessageLog> MessageLogs => Set<MessageLog>();
 
+    public DbSet<Flight> Flights => Set<Flight>();
+    public DbSet<Booking> Bookings => Set<Booking>();
+    public DbSet<CheckedBag> CheckedBags => Set<CheckedBag>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
         builder.ApplyMessagingEntities();
+        // Picks up every IEntityTypeConfiguration<T> in Data/Configurations (Flight, Booking, CheckedBag).
+        builder.ApplyConfigurationsFromAssembly(typeof(ApplicationDbContext).Assembly);
     }
 }

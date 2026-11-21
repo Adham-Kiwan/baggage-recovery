@@ -1,0 +1,39 @@
+@model SkyBook.Web.Models.ViewModels.FlightFormViewModel
+<div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+<input type="hidden" asp-for="Id" />
+<div class="row g-3">
+    <div class="col-12 col-md-4">
+        <label asp-for="FlightNumber" class="form-label"></label>
+        <input asp-for="FlightNumber" class="form-control text-uppercase" placeholder="SB101" />
+        <span asp-validation-for="FlightNumber" class="text-danger small"></span>
+    </div>
+    <div class="col-6 col-md-4">
+        <label asp-for="Origin" class="form-label"></label>
+        <input asp-for="Origin" class="form-control text-uppercase" maxlength="3" placeholder="BEY" />
+        <span asp-validation-for="Origin" class="text-danger small"></span>
+    </div>
+    <div class="col-6 col-md-4">
+        <label asp-for="Destination" class="form-label"></label>
+        <input asp-for="Destination" class="form-control text-uppercase" maxlength="3" placeholder="LHR" />
+        <span asp-validation-for="Destination" class="text-danger small"></span>
+    </div>
+    <div class="col-12 col-md-4">
+        <label asp-for="DepartureUtc" class="form-label"></label>
+        <input asp-for="DepartureUtc" type="datetime-local" asp-format="{0:yyyy-MM-ddTHH:mm}" class="form-control" />
+        <span asp-validation-for="DepartureUtc" class="text-danger small"></span>
+    </div>
+    <div class="col-12 col-md-4">
+        <label asp-for="ArrivalUtc" class="form-label"></label>
+        <input asp-for="ArrivalUtc" type="datetime-local" asp-format="{0:yyyy-MM-ddTHH:mm}" class="form-control" />
+        <span asp-validation-for="ArrivalUtc" class="text-danger small"></span>
+    </div>
+    <div class="col-12 col-md-4">
+        <label asp-for="Capacity" class="form-label"></label>
+        <input asp-for="Capacity" class="form-control" />
+        <span asp-validation-for="Capacity" class="text-danger small"></span>
+        @if (Model.BookedSeats > 0)
+        {
+            <div class="form-text">@Model.BookedSeats seats are already booked.</div>
+        }
+    </div>
+</div>

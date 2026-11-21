@@ -1,0 +1,14 @@
+@model SkyBook.Web.Models.ViewModels.TripSummaryViewModel
+@using SkyBook.Web.Models.Entities
+@if (Model.Status == BookingStatus.Cancelled)
+{
+    <span class="badge text-bg-secondary">Cancelled</span>
+}
+else if (Model.HasDeparted)
+{
+    <span class="badge text-bg-dark">Flown</span>
+}
+else
+{
+    <span class="badge text-bg-success">Confirmed</span>
+}
