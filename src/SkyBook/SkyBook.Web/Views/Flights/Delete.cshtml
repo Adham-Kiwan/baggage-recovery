@@ -1,4 +1,4 @@
-@model SkyBook.Web.Models.Entities.Flight
+@model SkyBook.Web.Models.ViewModels.FlightFormViewModel
 @{
     ViewData["Title"] = "Delete flight";
 }
@@ -9,8 +9,8 @@
         <dl class="row mb-4">
             <dt class="col-sm-3">Flight</dt><dd class="col-sm-9">@Model.FlightNumber</dd>
             <dt class="col-sm-3">Route</dt><dd class="col-sm-9 flight-route">@Model.Origin → @Model.Destination</dd>
-            <dt class="col-sm-3">Departure (UTC)</dt><dd class="col-sm-9">@Model.DepartureUtc.ToString("ddd dd MMM yyyy HH:mm")</dd>
-            <dt class="col-sm-3">Capacity</dt><dd class="col-sm-9">@Model.Capacity</dd>
+            <dt class="col-sm-3">Departure (UTC)</dt><dd class="col-sm-9">@Model.DepartureUtc!.Value.ToString("ddd dd MMM yyyy HH:mm")</dd>
+            <dt class="col-sm-3">Seats booked</dt><dd class="col-sm-9">@Model.BookedSeats / @Model.Capacity</dd>
         </dl>
         <form asp-action="Delete" asp-route-id="@Model.Id" method="post" class="d-flex gap-2">
             <button type="submit" class="btn btn-danger">Delete</button>

@@ -1,10 +1,22 @@
-using SkyBook.Web.Models.Entities;
+using SkyBook.Web.Models.ViewModels;
 
 namespace SkyBook.Web.Services;
 
-/// <summary>Business rules for bookings and bag check-in. Every method is scoped to the current user.</summary>
+/// <summary>
+/// Business rules for bookings and bag check-in. Every method takes the current user's id and only ever
+/// touches that user's bookings: a passenger can never see or change someone else's trip.
+/// </summary>
 public interface IBookingService
 {
-    Task<List<Booking>> GetMyTripsAsync(string userId, CancellationToken ct = default);
-    Task<Booking?> GetMyTripAsync(int bookingId, string userId, CancellationToken ct = default);
+    Task<List<TripSummaryViewModel>> GetMyTripsAsync(string userId, CancellationToken ct = default);
+    Task<TripDetailsViewModel?> GetMyTripAsync(int bookingId, string userId, CancellationToken ct = default);
+
+    /// <summary>Ids of the flights this user holds a confirmed booking on (for the search page).</summary>
+    Task<HashSet<int>> GetMyBookedFlightIdsAsync(string userId, CancellationToken ct = default);
+
+    /// <summary>Books a seat. Enforces: flight exists and hasn't departed, capacity, no double booking. Returns the booking id.</summary>
+    Task<ServiceResult<int>> BookAsync(int flightId, string userId, CancellationToken ct = default);
+
+    /// <summary>Cancels a booking before departure (only if no bags are checked in yet).</summary>
+    Task<ServiceResult> CancelAsync(int bookingId, string userId, CancellationToken ct = default);
 }

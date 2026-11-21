@@ -11,6 +11,9 @@ public interface IFlightService
 
     Task<Flight?> GetAsync(int id, CancellationToken ct = default);
 
+    /// <summary>Upcoming flights matching the (optional) route/date filters, with seats left.</summary>
+    Task<List<FlightListItemViewModel>> SearchAsync(FlightSearchViewModel search, CancellationToken ct = default);
+
     /// <summary>Loads a flight into the edit form, including how many seats are already booked.</summary>
     Task<FlightFormViewModel?> GetFormAsync(int id, CancellationToken ct = default);
 

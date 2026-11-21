@@ -14,7 +14,17 @@ public class FlightService(IFlightRepository flights, IUnitOfWork unitOfWork, IL
     {
         var all = await flights.ListAllAsync(ct);
         var booked = await flights.CountConfirmedBookingsAsync(all.Select(f => f.Id), ct);
-        return all.Select(f => new FlightListItemViewModel { Flight = f, BookedSeats = booked.GetValueOrDefault(f.Id) }).ToList();
+        return all.Select(f => FlightListItemViewModel.From(f, booked.GetValueOrDefault(f.Id))).ToList();
+    }
+
+    public async Task<List<FlightListItemViewModel>> SearchAsync(FlightSearchViewModel search, CancellationToken ct = default)
+    {
+        var origin = search.Origin?.Trim().ToUpperInvariant();
+        var destination = search.Destination?.Trim().ToUpperInvariant();
+        // Only flights that haven't departed yet can be booked, so only those are searchable.
+        var found = await flights.SearchAsync(origin, destination, search.Date, DateTime.UtcNow, ct);
+        var booked = await flights.CountConfirmedBookingsAsync(found.Select(f => f.Id), ct);
+        return found.Select(f => FlightListItemViewModel.From(f, booked.GetValueOrDefault(f.Id))).ToList();
     }
 
     public Task<Flight?> GetAsync(int id, CancellationToken ct = default) => flights.GetByIdAsync(id, ct);

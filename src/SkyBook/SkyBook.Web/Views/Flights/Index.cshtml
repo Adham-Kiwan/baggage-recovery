@@ -31,8 +31,8 @@ else
                 <tbody>
                 @foreach (var item in Model)
                 {
-                    var f = item.Flight;
-                    var past = f.DepartureUtc <= DateTime.UtcNow;
+                    var f = item;
+                    var past = f.HasDeparted;
                     <tr class="@(past ? "text-muted" : "")">
                         <td class="fw-semibold">@f.FlightNumber</td>
                         <td class="flight-route text-nowrap">@f.Origin <i class="bi bi-arrow-right" aria-hidden="true"></i> @f.Destination</td>

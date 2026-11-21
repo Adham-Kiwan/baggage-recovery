@@ -1,0 +1,81 @@
+@model SkyBook.Web.Models.ViewModels.SearchResultsViewModel
+@{
+    ViewData["Title"] = "Search flights";
+    var returnUrl = Context.Request.Path + Context.Request.QueryString;
+}
+
+<h1 class="h3 mb-3">Search flights</h1>
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-body">
+        <partial name="_FlightSearchForm" model="Model.Search" />
+    </div>
+</div>
+
+<p class="text-muted small mb-2">@Model.Results.Count upcoming flight@(Model.Results.Count == 1 ? "" : "s") found. Times are in UTC.</p>
+
+@if (Model.Results.Count == 0)
+{
+    <div class="card border-0 shadow-sm">
+        <div class="card-body text-center py-5 text-muted">
+            <i class="bi bi-airplane fs-1" aria-hidden="true"></i>
+            <p class="mt-2 mb-0">No upcoming flights match your search. Try another date or leave a field empty.</p>
+        </div>
+    </div>
+}
+
+<div class="row g-3">
+@foreach (var f in Model.Results)
+{
+    <div class="col-12">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body d-flex flex-column flex-md-row align-items-md-center gap-3">
+                <div class="flex-grow-1">
+                    <div class="d-flex align-items-center gap-2 mb-1">
+                        <span class="badge bg-brand-light text-brand">@f.FlightNumber</span>
+                        <span class="small text-muted">@f.DepartureUtc.ToString("ddd dd MMM yyyy")</span>
+                    </div>
+                    <div class="d-flex align-items-center gap-3">
+                        <div><div class="fs-5 fw-bold">@f.DepartureUtc.ToString("HH:mm")</div><div class="flight-route">@f.Origin</div></div>
+                        <div class="text-muted small text-center">
+                            <i class="bi bi-airplane" aria-hidden="true"></i><br />@((int)f.Duration.TotalHours)h @f.Duration.Minutes.ToString("00")m
+                        </div>
+                        <div><div class="fs-5 fw-bold">@f.ArrivalUtc.ToString("HH:mm")</div><div class="flight-route">@f.Destination</div></div>
+                    </div>
+                </div>
+                <div class="text-md-end">
+                    @if (f.SeatsLeft == 0)
+                    {
+                        <span class="badge text-bg-danger mb-2">Full</span>
+                    }
+                    else
+                    {
+                        <div class="small mb-2 @(f.SeatsLeft <= 5 ? "text-danger fw-semibold" : "text-muted")">@f.SeatsLeft seat@(f.SeatsLeft == 1 ? "" : "s") left</div>
+                    }
+                    <div>
+                    @if (Model.MyBookedFlightIds.Contains(f.Id))
+                    {
+                        <span class="badge text-bg-success"><i class="bi bi-check-lg" aria-hidden="true"></i> Booked</span>
+                    }
+                    else if (User.IsInRole("Passenger"))
+                    {
+                        <form asp-controller="Trips" asp-action="Book" method="post" class="d-inline">
+                            <input type="hidden" name="flightId" value="@f.Id" />
+                            <input type="hidden" name="returnUrl" value="@returnUrl" />
+                            <button type="submit" class="btn btn-primary" disabled="@(f.SeatsLeft == 0)">Book</button>
+                        </form>
+                    }
+                    else if (User.Identity?.IsAuthenticated != true)
+                    {
+                        <a asp-area="Identity" asp-page="/Account/Login" asp-route-returnUrl="@returnUrl" class="btn btn-outline-primary">Log in to book</a>
+                    }
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

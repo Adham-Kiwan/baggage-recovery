@@ -58,8 +58,8 @@ public class FlightsController(IFlightService flightService) : Controller
 
     public async Task<IActionResult> Delete(int id, CancellationToken ct)
     {
-        var flight = await flightService.GetAsync(id, ct);
-        return flight is null ? NotFound() : View(flight);
+        var form = await flightService.GetFormAsync(id, ct);
+        return form is null ? NotFound() : View(form);
     }
 
     [HttpPost, ActionName("Delete"), ValidateAntiForgeryToken]
