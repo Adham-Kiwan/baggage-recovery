@@ -46,3 +46,9 @@ in production you'd terminate TLS at a reverse proxy.
 ## D-010 · Progress tracked in repo files, one file per owner
 Multiple Claude Code sessions on two laptops share state through `docs/progress/` and git. Each developer edits only their
 own backlog and log files to avoid merge conflicts. Shared files change only via `SH` tasks and PRs.
+
+## D-011 · Demo data: each app seeds its own DB, linked by business keys (SH-11)
+`docs/demo-data.md` fixes the demo flights, accounts, tags and found bags. SkyBook seeds flights/passenger/bags and
+publishes `BagCheckedIn` for each seeded bag through the outbox, so BagTrace's manifest is filled by the real message flow
+instead of a duplicated seed. Seed tags use the reserved range `SB100000–SB199999`; generated tags use `SB200000–SB999999`.
+Flight seeds are keyed by flight number (dates are relative to the first run), so restarts never duplicate them.

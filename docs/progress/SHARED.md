@@ -22,8 +22,9 @@ Edited only through `shared/*` branches merged by PR. See `docs/progress/README.
   - Notes: done by the humans (needs their GitHub accounts).
 - [ ] **SH-10** Contract addition: `LostBagReportCancelled` (SkyBook → BagTrace, key `lostreport.cancelled`)
   - Accept: record in Contracts, catalogue + DECISIONS updated, both apps build. (Needed by SB-10 / BT-07.)
-- [ ] **SH-11** Shared demo seed conventions: same demo passenger, flights and bag tags assumed by both apps' seeders
+- [x] **SH-11** Shared demo seed conventions: same demo passenger, flights and bag tags assumed by both apps' seeders
   - Accept: a table in `docs/demo-data.md` that both seeders follow (e.g. tag `SB100001` = demo passenger on SB101).
+  - Notes: done 2026-11-21. Each app seeds only its own DB; seeded bags reach BagTrace via `BagCheckedIn` (no ExpectedBag seed in BagTrace). Tags SB100000–SB199999 reserved for seeds.
 
 ## M3–M5 · Integration checkpoints (run together, full Docker stack)
 - [ ] **IC-1** Lost report flow · deps: SB-06, SB-09, SB-11, SB-12, SB-13, BT-06, BT-07, BT-08, BT-09
