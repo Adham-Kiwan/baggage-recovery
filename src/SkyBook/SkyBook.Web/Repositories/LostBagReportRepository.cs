@@ -19,6 +19,8 @@ public class LostBagReportRepository(ApplicationDbContext db) : ILostBagReportRe
             .Include(r => r.CheckedBag!).ThenInclude(b => b.Booking!).ThenInclude(bk => bk.Flight)
             .Include(r => r.History.OrderBy(h => h.ChangedAtUtc).ThenBy(h => h.Id))
             .Include(r => r.User)
+            .Include(r => r.Verifications)
+            .AsSplitQuery() // several child collections: one query each instead of one huge cartesian JOIN
             .FirstOrDefaultAsync(r => r.Id == reportId && r.UserId == userId, ct);
 
     public Task<LostBagReport?> GetByIdAsync(Guid reportId, CancellationToken ct = default) =>
@@ -50,4 +52,9 @@ public class LostBagReportRepository(ApplicationDbContext db) : ILostBagReportRe
 
     public void Add(LostBagReport report) => db.LostBagReports.Add(report);
     public void AddHistory(ReportStatusHistory entry) => db.ReportStatusHistory.Add(entry);
+
+    public Task<bool> VerificationExistsAsync(Guid verificationId, CancellationToken ct = default) =>
+        db.VerificationRequests.AnyAsync(v => v.VerificationId == verificationId, ct);
+
+    public void AddVerification(VerificationRequest verification) => db.VerificationRequests.Add(verification);
 }

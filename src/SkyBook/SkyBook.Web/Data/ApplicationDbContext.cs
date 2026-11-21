@@ -22,6 +22,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<CheckedBag> CheckedBags => Set<CheckedBag>();
     public DbSet<LostBagReport> LostBagReports => Set<LostBagReport>();
     public DbSet<ReportStatusHistory> ReportStatusHistory => Set<ReportStatusHistory>();
+    public DbSet<VerificationRequest> VerificationRequests => Set<VerificationRequest>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {

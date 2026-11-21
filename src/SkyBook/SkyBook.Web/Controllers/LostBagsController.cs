@@ -11,7 +11,7 @@ namespace SkyBook.Web.Controllers;
 /// <see cref="ILostBagReportService"/>, which receives the current user id so a passenger only ever sees their own reports.
 /// </summary>
 [Authorize(Roles = "Passenger")]
-public class LostBagsController(ILostBagReportService reportService) : Controller
+public class LostBagsController(ILostBagReportService reportService, IVerificationService verificationService) : Controller
 {
     private string UserId => User.FindFirstValue(ClaimTypes.NameIdentifier)!;
 
@@ -110,5 +110,45 @@ public class LostBagsController(ILostBagReportService reportService) : Controlle
     {
         var report = await reportService.GetMyReportAsync(id, UserId, ct);
         return report is null ? NotFound() : View(report); // someone else's report id also gives 404
+    }
+
+    /// <summary>
+    /// SB-24: the live part of the report page as an HTML fragment. After any SignalR push the page re-fetches this,
+    /// so what the page shows (buttons, question form, quote, timeline) always comes from the server-side rules.
+    /// </summary>
+    [HttpGet]
+    public async Task<IActionResult> Live(Guid id, CancellationToken ct)
+    {
+        var report = await reportService.GetMyReportAsync(id, UserId, ct);
+        if (report is null) return NotFound();
+        Response.Headers.CacheControl = "no-store";
+        return PartialView("_ReportLive", report);
+    }
+
+    /// <summary>SB-14: answer the ownership question (once). Publishes VerificationAnswered.</summary>
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> Answer([Bind(Prefix = "AnswerForm")] AnswerVerificationViewModel form, CancellationToken ct)
+    {
+        if (ModelState.IsValid)
+        {
+            var result = await verificationService.AnswerAsync(form, UserId, ct);
+            if (result.IsNotFound) return NotFound();
+            if (result.Succeeded)
+            {
+                TempData["Success"] = "Answer sent. The baggage team will review it and update your report.";
+                return RedirectToAction(nameof(Details), new { id = form.ReportId });
+            }
+            ModelState.AddModelError("AnswerForm", result.Error!);
+        }
+        return await RedisplayDetailsAsync(form.ReportId, vm => vm.AnswerForm = form, ct);
+    }
+
+    /// <summary>Shows the report page again with a posted form and its validation errors (server-side validation).</summary>
+    private async Task<IActionResult> RedisplayDetailsAsync(Guid reportId, Action<LostBagReportDetailsViewModel> keepForm, CancellationToken ct)
+    {
+        var report = await reportService.GetMyReportAsync(reportId, UserId, ct);
+        if (report is null) return NotFound();
+        keepForm(report);
+        return View(nameof(Details), report);
     }
 }

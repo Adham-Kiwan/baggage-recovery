@@ -1,0 +1,103 @@
+@model SkyBook.Web.Models.ViewModels.LostBagReportDetailsViewModel
+@using SkyBook.Web.Helpers
+@* Everything on the report page that can change after a BagTrace message. Rendered inside Details on page load and
+   returned alone by LostBagsController.Live for the live refresh (SB-24). *@
+<div class="row g-4">
+    <div class="col-12 col-lg-5">
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-start gap-2 mb-3">
+                    <div>
+                        <div class="small text-muted">Bag tag</div>
+                        <div class="fs-5 tag-number">@Model.TagNumber</div>
+                    </div>
+                    <span class="js-report-status"><partial name="_ReportStatusBadge" model="Model.Status" /></span>
+                </div>
+
+                <div class="alert alert-info small d-flex gap-2 mb-3" role="status">
+                    <i class="bi bi-lightbulb" aria-hidden="true"></i>
+                    <span id="report-hint">@LostReportStatusDisplay.NextStepHint(Model.Status)</span>
+                </div>
+
+                <dl class="row small mb-0">
+                    <dt class="col-5">Flight</dt><dd class="col-7">@Model.FlightNumber · @Model.Route</dd>
+                    <dt class="col-5">Departed</dt><dd class="col-7">@Model.FlightDepartureUtc.ToString("dd MMM yyyy HH:mm") UTC</dd>
+                    <dt class="col-5">Bag</dt><dd class="col-7">@Model.Color · @EnumDisplay.Humanize(Model.BagType)</dd>
+                    <dt class="col-5">Brand</dt><dd class="col-7">@(Model.Brand ?? "—")</dd>
+                    <dt class="col-5">Last seen</dt><dd class="col-7">@(Model.LastSeenLocation ?? "—")</dd>
+                    <dt class="col-5">Description</dt><dd class="col-7 text-break">@Model.Description</dd>
+                    <dt class="col-5">Contact</dt><dd class="col-7 text-break">@Model.ContactPhone<br />@Model.ContactEmail</dd>
+                    <dt class="col-5">Reported</dt><dd class="col-7">@Model.CreatedAtUtc.ToString("dd MMM yyyy HH:mm") UTC</dd>
+                </dl>
+            </div>
+            <div class="card-footer bg-white" id="report-actions">
+                @if (Model.CanEdit || Model.CanCancel)
+                {
+                    <div class="d-flex flex-wrap gap-2">
+                        @if (Model.CanEdit)
+                        {
+                            <a asp-action="Edit" asp-route-id="@Model.ReportId" class="btn btn-outline-primary btn-sm js-action-edit">
+                                <i class="bi bi-pencil me-1" aria-hidden="true"></i>Edit details
+                            </a>
+                        }
+                        @if (Model.CanCancel)
+                        {
+                            <button class="btn btn-outline-danger btn-sm js-action-cancel" type="button" data-bs-toggle="collapse"
+                                    data-bs-target="#cancel-form" aria-expanded="false" aria-controls="cancel-form">
+                                <i class="bi bi-x-circle me-1" aria-hidden="true"></i>Cancel report
+                            </button>
+                        }
+                    </div>
+                }
+                else
+                {
+                    <div class="small text-muted js-actions-locked">
+                        <i class="bi bi-lock me-1" aria-hidden="true"></i>@(Model.IsFinal ? "This report is closed and read-only." : "This report can no longer be changed online.")
+                    </div>
+                }
+                @if (Model.CanCancel)
+                {
+                    <div class="collapse mt-3 js-action-cancel" id="cancel-form">
+                        <form asp-action="Cancel" method="post" novalidate data-preserve-input>
+                            <input type="hidden" asp-for="Cancel.ReportId" />
+                            <label asp-for="Cancel.Reason" class="form-label small"></label>
+                            <input asp-for="Cancel.Reason" class="form-control form-control-sm" maxlength="300" placeholder="e.g. The bag was delivered to my hotel" />
+                            <span asp-validation-for="Cancel.Reason" class="text-danger small"></span>
+                            <p class="small text-muted mt-2 mb-2">The baggage team will stop searching. This cannot be undone.</p>
+                            <button type="submit" class="btn btn-danger btn-sm">Yes, cancel this report</button>
+                        </form>
+                    </div>
+                }
+            </div>
+        </div>
+
+        <partial name="_ReportVerification" model="Model" />
+    </div>
+
+    <div class="col-12 col-lg-7">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body">
+                <h2 class="h5 mb-3">Timeline</h2>
+                <ol class="report-timeline list-unstyled mb-0" id="report-timeline">
+                    @foreach (var entry in Model.Timeline)
+                    {
+                        <li class="report-timeline-item">
+                            <span class="report-timeline-dot @TimelineDisplay.DotClass(entry)">
+                                <i class="bi @TimelineDisplay.Icon(entry)" aria-hidden="true"></i>
+                            </span>
+                            <div class="d-flex flex-wrap justify-content-between gap-1">
+                                <span class="fw-semibold">@TimelineDisplay.Title(entry)</span>
+                                <span class="small text-muted">@entry.ChangedAtUtc.ToString("dd MMM yyyy HH:mm") UTC</span>
+                            </div>
+                            @if (!string.IsNullOrWhiteSpace(entry.Note))
+                            {
+                                <div class="small text-break">@entry.Note</div>
+                            }
+                            <div class="small text-muted">@TimelineDisplay.Who(entry)</div>
+                        </li>
+                    }
+                </ol>
+            </div>
+        </div>
+    </div>
+</div>

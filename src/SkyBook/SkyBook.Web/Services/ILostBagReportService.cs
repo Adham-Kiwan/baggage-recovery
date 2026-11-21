@@ -40,5 +40,5 @@ public interface ILostBagReportService
     /// SB-12, called by the message handler: applies a status change sent by BagTrace (status + history row).
     /// Does NOT call SaveChanges: the inbox consumer commits it together with the inbox record.
     /// </summary>
-    Task<StatusChangeResult> ApplyStatusChangeAsync(LostReportStatusChanged message, CancellationToken ct = default);
+    Task<ReportMessageResult> ApplyStatusChangeAsync(LostReportStatusChanged message, CancellationToken ct = default);
 }

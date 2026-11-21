@@ -115,8 +115,22 @@ public class LostBagReportDetailsViewModel : LostBagReportSummaryViewModel
     public bool CanEdit { get; init; }
     public bool CanCancel { get; init; }
 
+    /// <summary>Closed/Rejected/Cancelled: the page is read-only (no edit, cancel, answer or pay).</summary>
+    public bool IsFinal { get; init; }
+
     /// <summary>The (empty) cancel form shown on the page.</summary>
     public CancelLostBagReportViewModel Cancel { get; set; } = new();
+
+    // ---- SB-14: verification ----
+
+    /// <summary>All ownership questions, newest first.</summary>
+    public List<VerificationViewModel> Verifications { get; init; } = [];
+
+    /// <summary>The question the passenger can answer now (null = nothing to answer).</summary>
+    public VerificationViewModel? CurrentQuestion => Verifications.FirstOrDefault(v => v.IsAnswerable);
+
+    /// <summary>The answer form (keeps the posted text + errors when the server rejects it).</summary>
+    public AnswerVerificationViewModel AnswerForm { get; set; } = new();
 }
 
 /// <summary>Cancel form (SB-10). Publishes LostBagReportCancelled. Allowed while the status is before Paid.</summary>

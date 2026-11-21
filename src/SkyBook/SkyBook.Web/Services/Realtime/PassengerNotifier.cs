@@ -6,28 +6,38 @@ using SkyBook.Web.Hubs;
 
 namespace SkyBook.Web.Services.Realtime;
 
-/// <summary>What the browser receives when a report's status changes (camelCase JSON). Display text is pre-computed
-/// by the same helper the Razor views use, so a live update looks exactly like a reload.</summary>
-public sealed record ReportStatusChangedNotification(
+/// <summary>
+/// Something happened to one of a passenger's reports (status change, question, quote, delivery, closed).
+/// The same data becomes the stored Notification (SB-18) and the live push.
+/// </summary>
+public sealed record PassengerAlert(
+    string UserId,
     Guid ReportId,
     string TagNumber,
+    LostReportStatus Status,
+    string Title,
+    string Message);
+
+/// <summary>
+/// What the browser receives (camelCase JSON). It is only a "something changed" signal plus the toast text and the
+/// badge for list pages: the open report page re-fetches its live section from the server (SB-24), so the server-side
+/// rules stay the only source of truth for what the page shows (buttons, question form, quote, timeline).
+/// </summary>
+public sealed record ReportUpdatedPush(
+    Guid ReportId,
+    string TagNumber,
+    string Title,
+    string Message,
     string Status,
     string StatusLabel,
     string BadgeClass,
-    string Icon,
-    string Hint,
-    string? Note,
-    string? ChangedBy,
-    DateTime ChangedAtUtc,
-    bool CanEdit,
-    bool CanCancel);
+    string Icon);
 
 /// <summary>Sends live updates to one passenger (all their open tabs) through <see cref="PassengerHub"/>.</summary>
 public interface IPassengerNotifier
 {
-    /// <summary>Queues the push; it is sent only after the current DB transaction commits.</summary>
-    void ReportStatusChangedAfterCommit(string userId, Guid reportId, string tagNumber, LostReportStatus status,
-        string? note, string? changedBy, DateTime changedAtUtc);
+    /// <summary>Queues the push; it is sent only after the current DB transaction commits (dropped on rollback).</summary>
+    void PushAfterCommit(PassengerAlert alert);
 }
 
 public class PassengerNotifier(
@@ -35,29 +45,24 @@ public class PassengerNotifier(
     IAfterCommitActions afterCommit,
     ILogger<PassengerNotifier> logger) : IPassengerNotifier
 {
-    public void ReportStatusChangedAfterCommit(string userId, Guid reportId, string tagNumber, LostReportStatus status,
-        string? note, string? changedBy, DateTime changedAtUtc)
+    public void PushAfterCommit(PassengerAlert alert)
     {
-        var notification = new ReportStatusChangedNotification(
-            reportId,
-            tagNumber,
-            status.ToString(),
-            LostReportStatusDisplay.Label(status),
-            LostReportStatusDisplay.BadgeClass(status),
-            LostReportStatusDisplay.Icon(status),
-            LostReportStatusDisplay.NextStepHint(status),
-            note,
-            changedBy,
-            changedAtUtc,
-            LostReportRules.CanEdit(status),
-            LostReportRules.CanCancel(status));
+        var push = new ReportUpdatedPush(
+            alert.ReportId,
+            alert.TagNumber,
+            alert.Title,
+            alert.Message,
+            alert.Status.ToString(),
+            LostReportStatusDisplay.Label(alert.Status),
+            LostReportStatusDisplay.BadgeClass(alert.Status),
+            LostReportStatusDisplay.Icon(alert.Status));
 
         afterCommit.Enqueue(async () =>
         {
             // IHubContext is a singleton, so it's safe to use here even though the scope is about to end.
-            await hub.Clients.Group(PassengerHub.GroupFor(userId))
-                .SendAsync(PassengerHub.Events.ReportStatusChanged, notification);
-            logger.LogInformation("Pushed status {Status} of report {ReportId} to user {UserId}", status, reportId, userId);
+            await hub.Clients.Group(PassengerHub.GroupFor(alert.UserId))
+                .SendAsync(PassengerHub.Events.ReportUpdated, push);
+            logger.LogInformation("Pushed \"{Title}\" for report {ReportId} to user {UserId}", alert.Title, alert.ReportId, alert.UserId);
         });
     }
 }

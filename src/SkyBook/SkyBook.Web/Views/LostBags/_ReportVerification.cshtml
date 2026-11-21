@@ -1,0 +1,60 @@
+@model SkyBook.Web.Models.ViewModels.LostBagReportDetailsViewModel
+@* SB-14: ownership questions. The form is shown only for the newest unanswered question of an open report
+   (LostReportRules.AnswerableQuestion); the service checks the same rule again on POST. *@
+@if (Model.Verifications.Count > 0)
+{
+    var current = Model.CurrentQuestion;
+    var latest = Model.Verifications[0];
+    <div class="card border-0 shadow-sm mb-4 @(current is not null ? "border-start border-4 border-warning" : "")" id="verification-card">
+        <div class="card-body">
+            <h2 class="h5 mb-3"><i class="bi bi-patch-question me-2 text-brand" aria-hidden="true"></i>Ownership check</h2>
+
+            @if (current is not null)
+            {
+                <p class="small text-muted mb-1">The baggage team found a bag that may be yours. Answer this question to prove it:</p>
+                <p class="fw-semibold text-break mb-3">@current.Question</p>
+                <form asp-action="Answer" method="post" novalidate data-preserve-input>
+                    <input type="hidden" asp-for="AnswerForm.ReportId" />
+                    <input type="hidden" asp-for="AnswerForm.VerificationId" />
+                    <span asp-validation-for="AnswerForm" class="text-danger small d-block mb-2"></span>
+                    <label asp-for="AnswerForm.Answer" class="form-label small"></label>
+                    <textarea asp-for="AnswerForm.Answer" class="form-control" rows="3" maxlength="500"
+                              placeholder="e.g. A blue toiletry bag and a paperback book"></textarea>
+                    <span asp-validation-for="AnswerForm.Answer" class="text-danger small"></span>
+                    <p class="small text-muted mt-2 mb-2">You can answer once. Staff compare your answer with what they find in the bag.</p>
+                    <button type="submit" class="btn btn-primary btn-sm js-submit-once"><i class="bi bi-send me-1" aria-hidden="true"></i>Send answer</button>
+                </form>
+            }
+            else if (latest.IsAnswered)
+            {
+                <div class="alert alert-success small mb-0" role="status">
+                    <i class="bi bi-check-circle me-1" aria-hidden="true"></i>
+                    <strong>Answer sent.</strong> The baggage team will review it and update your report.
+                </div>
+            }
+
+            @{ var earlier = current is null && latest.IsAnswered ? Model.Verifications : Model.Verifications.Where(v => !v.IsAnswerable).ToList(); }
+            @if (earlier.Count > 0)
+            {
+                <ul class="list-unstyled small mb-0 mt-3">
+                    @foreach (var v in earlier)
+                    {
+                        <li class="border-top pt-2 mt-2">
+                            <div class="text-muted">Asked @v.AskedAtUtc.ToString("dd MMM yyyy HH:mm") UTC</div>
+                            <div class="fw-semibold text-break">@v.Question</div>
+                            @if (v.IsAnswered)
+                            {
+                                <div class="text-break"><i class="bi bi-reply me-1" aria-hidden="true"></i>@v.Answer</div>
+                                <div class="text-muted">Answered @v.AnsweredAtUtc!.Value.ToString("dd MMM yyyy HH:mm") UTC</div>
+                            }
+                            else
+                            {
+                                <div class="text-muted fst-italic">Not answered (replaced by a newer question or the report was closed).</div>
+                            }
+                        </li>
+                    }
+                </ul>
+            }
+        </div>
+    </div>
+}

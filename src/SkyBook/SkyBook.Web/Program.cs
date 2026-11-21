@@ -57,12 +57,14 @@ builder.Services.AddScoped<IFlightService, FlightService>();
 builder.Services.AddScoped<IBookingService, BookingService>();
 builder.Services.AddScoped<ILostBagReportRepository, LostBagReportRepository>();
 builder.Services.AddScoped<ILostBagReportService, LostBagReportService>();
+builder.Services.AddScoped<IVerificationService, VerificationService>();
 builder.Services.AddScoped<IPassengerNotifier, PassengerNotifier>();
 
 // ---- RabbitMQ messaging: outbox publisher + inbox consumer (BackgroundServices) ----
 builder.Services.AddRabbitMqMessaging<ApplicationDbContext>(builder.Configuration)
     .AddHandler<PongReplied, PongRepliedHandler>()
-    .AddHandler<LostReportStatusChanged, LostReportStatusChangedHandler>();
+    .AddHandler<LostReportStatusChanged, LostReportStatusChangedHandler>()
+    .AddHandler<VerificationRequested, VerificationRequestedHandler>();
 
 // ---- Health checks: database + RabbitMQ (rabbitmq check is added by AddRabbitMqMessaging) ----
 builder.Services.AddHealthChecks().AddDbContextCheck<ApplicationDbContext>("database");

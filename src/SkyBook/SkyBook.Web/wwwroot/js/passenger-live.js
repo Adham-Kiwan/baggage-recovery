@@ -1,7 +1,10 @@
-// SB-13: live lost-report updates for logged-in passengers.
+// SB-13 / M4: live lost-report updates for logged-in passengers.
 // Connects to PassengerHub; the server puts this connection in the passenger's own group (from the auth cookie),
-// so we only ever receive our own reports' changes. The DOM is built with textContent (never innerHTML with
-// server text), so a note typed by staff can't inject HTML.
+// so we only ever receive our own reports' changes.
+// A push is only a "something changed" signal + toast text. The open report page then re-fetches its live section
+// from the server (SB-24), so which buttons/forms it shows is always decided by the server-side rules.
+// Toasts are built with textContent (never innerHTML with pushed text), so a note typed by staff can't inject HTML;
+// the re-fetched fragment is Razor output, which HTML-encodes everything.
 (function () {
     "use strict";
     if (!window.signalR) return; // CDN blocked: the pages still work, just without live updates
@@ -12,10 +15,17 @@
         .configureLogging(signalR.LogLevel.Warning)
         .build();
 
-    connection.on("reportStatusChanged", function (n) {
+    connection.on("reportUpdated", function (n) {
         showToast(n);
         updateListRow(n);
-        updateReportPage(n);
+        if (isReportPage(n.reportId)) refreshReportPage();
+        refreshBell();
+    });
+
+    // Pushes sent while we were disconnected are lost, so catch up from the server after a reconnect.
+    connection.onreconnected(function () {
+        refreshReportPage();
+        refreshBell();
     });
 
     // First connection: keep retrying (e.g. the app restarted). Reconnects after that are automatic.
@@ -28,6 +38,97 @@
         }
     }
     start();
+
+    // ---- report page: re-fetch the live fragment (SB-24) ------------------------------------------------------
+
+    let refreshing = false;
+    let refreshAgain = false;
+
+    async function refreshReportPage() {
+        const page = document.getElementById("report-page");
+        const container = document.getElementById("report-live");
+        if (!page || !container || !page.dataset.liveUrl) return;
+        if (refreshing) { refreshAgain = true; return; } // a burst of pushes → at most one extra fetch, always the latest state
+        refreshing = true;
+        try {
+            do {
+                refreshAgain = false;
+                const res = await fetch(page.dataset.liveUrl, {
+                    headers: { "X-Requested-With": "XMLHttpRequest" },
+                    cache: "no-store",
+                    credentials: "same-origin"
+                });
+                if (!res.ok) { console.warn("Live refresh failed", res.status); break; }
+                swapKeepingInput(container, await res.text());
+            } while (refreshAgain);
+        } catch (err) {
+            console.warn("Live refresh failed", err);
+        } finally {
+            refreshing = false;
+        }
+    }
+
+    // A form is "the same" after the refresh if its action and hidden values (e.g. VerificationId) are unchanged:
+    // then whatever the passenger was typing is put back, so a push never wipes a half-written answer or address.
+    function formKey(form) {
+        const hidden = Array.from(form.querySelectorAll('input[type="hidden"]'))
+            .filter(function (i) { return i.name !== "__RequestVerificationToken"; })
+            .map(function (i) { return i.name + "=" + i.value; });
+        return (form.getAttribute("action") || "") + "|" + hidden.join("&");
+    }
+
+    function swapKeepingInput(container, html) {
+        const saved = {};
+        container.querySelectorAll("form[data-preserve-input]").forEach(function (form) {
+            const values = {};
+            form.querySelectorAll('input:not([type="hidden"]), textarea, select').forEach(function (i) {
+                if (i.name && i.value) values[i.name] = i.value;
+            });
+            saved[formKey(form)] = values;
+        });
+        const openCollapses = Array.from(container.querySelectorAll(".collapse.show")).map(function (c) { return c.id; });
+        const focused = document.activeElement && container.contains(document.activeElement) ? document.activeElement.name : null;
+
+        container.innerHTML = html;
+
+        container.querySelectorAll("form[data-preserve-input]").forEach(function (form) {
+            const values = saved[formKey(form)];
+            if (!values) return;
+            Object.keys(values).forEach(function (name) {
+                const input = form.querySelector('[name="' + CSS.escape(name) + '"]');
+                if (input && input.type !== "hidden") input.value = values[name];
+            });
+        });
+        openCollapses.forEach(function (id) {
+            const c = id && document.getElementById(id);
+            if (c) c.classList.add("show");
+        });
+        if (focused) {
+            const f = container.querySelector('[name="' + CSS.escape(focused) + '"]');
+            if (f) f.focus();
+        }
+        // New form elements: let jQuery Validate (client validation) pick them up.
+        if (window.jQuery && jQuery.validator && jQuery.validator.unobtrusive) jQuery.validator.unobtrusive.parse(container);
+    }
+
+    // ---- navbar bell (SB-18) ----------------------------------------------------------------------------------
+
+    async function refreshBell() {
+        const bell = document.getElementById("notification-bell");
+        if (!bell || !bell.dataset.countUrl) return;
+        try {
+            const res = await fetch(bell.dataset.countUrl, { cache: "no-store", credentials: "same-origin" });
+            if (!res.ok) return;
+            const data = await res.json();
+            const badge = bell.querySelector(".js-unread-count");
+            if (!badge) return;
+            badge.textContent = data.unread > 99 ? "99+" : String(data.unread);
+            badge.classList.toggle("d-none", data.unread === 0);
+            bell.setAttribute("aria-label", "Notifications, " + data.unread + " unread");
+        } catch (err) {
+            console.warn("Bell refresh failed", err);
+        }
+    }
 
     // ---- helpers ----------------------------------------------------------------------------------------------
 
@@ -45,15 +146,6 @@
         i.setAttribute("aria-hidden", "true");
         b.append(i, document.createTextNode(n.statusLabel));
         return b;
-    }
-
-    function formatUtc(iso) {
-        // Same format as the server: "21 Nov 2026 14:05 UTC"
-        const d = new Date(iso);
-        const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-        const p = function (x) { return String(x).padStart(2, "0"); };
-        return p(d.getUTCDate()) + " " + months[d.getUTCMonth()] + " " + d.getUTCFullYear() + " "
-            + p(d.getUTCHours()) + ":" + p(d.getUTCMinutes()) + " UTC";
     }
 
     function showToast(n) {
@@ -76,12 +168,11 @@
         header.append(icon, title, el("small", "text-muted", "just now"), close);
 
         const body = el("div", "toast-body");
-        const line = el("div", "mb-1", "Status updated: ");
-        line.append(badge(n));
+        const line = el("div", "d-flex flex-wrap align-items-center gap-2 mb-1");
+        line.append(el("span", "fw-semibold", n.title), badge(n));
         body.append(line);
-        if (n.note) body.append(el("div", "small", n.note));
-        const onThisPage = isReportPage(n.reportId);
-        if (!onThisPage) {
+        if (n.message) body.append(el("div", "small text-break", n.message));
+        if (!isReportPage(n.reportId)) {
             const link = el("a", "small", "View report");
             link.href = "/LostBags/Details/" + n.reportId;
             body.append(link);
@@ -96,7 +187,7 @@
 
     function updateListRow(n) {
         document.querySelectorAll('[data-report-id="' + n.reportId + '"] .js-report-status').forEach(function (slot) {
-            if (slot.closest("#report-page")) return; // the report page is handled below
+            if (slot.closest("#report-page")) return; // the report page re-fetches itself
             slot.replaceChildren(badge(n));
         });
     }
@@ -104,37 +195,5 @@
     function isReportPage(reportId) {
         const page = document.getElementById("report-page");
         return !!page && page.dataset.reportId === reportId;
-    }
-
-    function updateReportPage(n) {
-        if (!isReportPage(n.reportId)) return;
-        const page = document.getElementById("report-page");
-
-        page.querySelectorAll(".js-report-status").forEach(function (slot) { slot.replaceChildren(badge(n)); });
-
-        const hint = document.getElementById("report-hint");
-        if (hint) hint.textContent = n.hint;
-
-        const timeline = document.getElementById("report-timeline");
-        if (timeline) {
-            const li = el("li", "report-timeline-item is-new");
-            const dot = el("span", "report-timeline-dot " + n.badgeClass);
-            const di = el("i", "bi " + n.icon);
-            di.setAttribute("aria-hidden", "true");
-            dot.append(di);
-            const head = el("div", "d-flex flex-wrap justify-content-between gap-1");
-            head.append(el("span", "fw-semibold", n.statusLabel), el("span", "small text-muted", formatUtc(n.changedAtUtc)));
-            li.append(dot, head);
-            if (n.note) li.append(el("div", "small text-break", n.note));
-            li.append(el("div", "small text-muted", "Airport baggage team" + (n.changedBy ? " · " + n.changedBy : "")));
-            timeline.prepend(li); // newest first, like the server-rendered list
-        }
-
-        // Hide actions the new status no longer allows (the server re-checks anyway).
-        if (!n.canEdit) page.querySelectorAll(".js-action-edit").forEach(function (e) { e.remove(); });
-        if (!n.canCancel) page.querySelectorAll(".js-action-cancel").forEach(function (e) { e.remove(); });
-        if (!n.canEdit && !n.canCancel) {
-            page.querySelectorAll(".js-actions-locked").forEach(function (e) { e.classList.remove("d-none"); });
-        }
     }
 })();

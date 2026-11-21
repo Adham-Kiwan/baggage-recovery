@@ -18,7 +18,8 @@ public class PassengerHub : Hub
     /// <summary>Client-side event names (the JS registers handlers with these names).</summary>
     public static class Events
     {
-        public const string ReportStatusChanged = "reportStatusChanged";
+        /// <summary>Any change to one of the passenger's reports (M4: replaces M3's reportStatusChanged).</summary>
+        public const string ReportUpdated = "reportUpdated";
     }
 
     public static string GroupFor(string userId) => $"user:{userId}";

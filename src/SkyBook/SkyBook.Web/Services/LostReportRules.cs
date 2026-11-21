@@ -51,6 +51,29 @@ public static class LostReportRules
         return null;
     }
 
+    /// <summary>SB-14: questions can be answered while the report is open (a closed report is read-only).</summary>
+    public static bool CanAnswer(LostReportStatus status) => IsOpen(status);
+
+    /// <summary>
+    /// SB-14: the one question the passenger may answer now: the NEWEST question (by BagTrace's time, so a late older
+    /// message never wins), and only while it is unanswered. Older unanswered questions were replaced by a newer round.
+    /// </summary>
+    public static VerificationRequest? AnswerableQuestion(LostReportStatus status, IEnumerable<VerificationRequest> questions)
+    {
+        if (!CanAnswer(status)) return null;
+        var newest = questions.OrderByDescending(v => v.AskedAtUtc).ThenByDescending(v => v.Id).FirstOrDefault();
+        return newest is { IsAnswered: false } ? newest : null;
+    }
+
+    public static string? WhyCannotAnswer(LostReportStatus status, VerificationRequest question, IEnumerable<VerificationRequest> all)
+    {
+        if (!CanAnswer(status)) return "This report is closed and can no longer be changed.";
+        if (question.IsAnswered) return "You have already answered this question.";
+        return AnswerableQuestion(status, all) == question
+            ? null
+            : "This question was replaced by a newer one from the baggage team. Please answer the latest question.";
+    }
+
     public static string? WhyCannotEdit(LostReportStatus status) => CanEdit(status)
         ? null
         : FinalStatuses.Contains(status)

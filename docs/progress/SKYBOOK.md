@@ -58,17 +58,17 @@ Owner: Adham Kiwan. Only SkyBook sessions edit this file. Format: see `docs/prog
   - Notes: done 2026-11-21. Group `user:{NameIdentifier}` joined in `OnConnectedAsync`; pushes queued and sent by `AfterCommitInterceptor` on commit; SignalR JS 8.0.7 from cdnjs with SRI. Owner gets toast + live timeline; another passenger gets nothing (tested).
 
 ## M4 · Verification, payment, delivery
-- [ ] **SB-14** Verification: consume `VerificationRequested`, answer → `VerificationAnswered` · deps: SB-13
+- [~] **SB-14** (2026-11-21) Verification: consume `VerificationRequested`, answer → `VerificationAnswered` · deps: SB-13
   - Accept: the question shows on the report page (live), the passenger answers once, the answer is published, the UI shows "answer sent".
-- [ ] **SB-15** Consume `DeliveryQuoteIssued` + choose delivery · deps: SB-13
+- [~] **SB-15** (2026-11-21) Consume `DeliveryQuoteIssued` + choose delivery · deps: SB-13
   - Accept: the quote (amount, ETA, expiry) is shown with a "Pay for home delivery" button and a delivery address form.
-- [ ] **SB-16** FakePay dummy gateway → `DeliveryPaymentCompleted` · deps: SB-15
+- [~] **SB-16** (2026-11-21) FakePay dummy gateway → `DeliveryPaymentCompleted` · deps: SB-15
   - Accept: a hosted-checkout style page; test cards (4242… = success, 4000 0000 0000 0002 = declined); a `PaymentTransaction`
     stores status, amount, last4 and a generated transaction id; success publishes `DeliveryPaymentCompleted` and sets status Paid;
     a declined card shows an error and allows retry.
-- [ ] **SB-17** Consume `DeliveryStatusChanged` + `LostReportClosed` · deps: SB-13
+- [~] **SB-17** (2026-11-21) Consume `DeliveryStatusChanged` + `LostReportClosed` · deps: SB-13
   - Accept: delivery progress and the final resolution appear on the timeline (live); a closed report is read-only.
-- [ ] **SB-18** In-app notifications center · deps: SB-13
+- [~] **SB-18** (2026-11-21) In-app notifications center · deps: SB-13
   - Accept: every consumed BagTrace message creates a `Notification` for the passenger; a navbar bell with an unread count (live via SignalR).
 
 ## M5 · Polish
@@ -78,10 +78,10 @@ Owner: Adham Kiwan. Only SkyBook sessions edit this file. Format: see `docs/prog
   - Accept: every form has server + client validation; friendly 404/500 pages; no unhandled exceptions in the logs during a full demo run.
 - [ ] **SB-21** UI/responsive polish · deps: M4
   - Accept: consistent cards/badges/icons; checked at 375px width; empty states on every list.
-- [ ] **SB-23** Review `MultipleActiveResultSets=true` in the SkyBook connection string · deps: none
+- [~] **SB-23** (2026-11-21) Review `MultipleActiveResultSets=true` in the SkyBook connection string · deps: none
   - Accept: EF logs "Savepoints are disabled because MARS is enabled" on every explicit transaction (booking, inbox consumer).
     Decide whether MARS is needed; if not, remove it from `appsettings.Development.json` (and ask for the compose change via an SH task).
-- [ ] **SB-24** Re-show Edit/Cancel live when a report moves back to an editable status · deps: SB-13
+- [~] **SB-24** (2026-11-21) Re-show Edit/Cancel live when a report moves back to an editable status · deps: SB-13
   - Accept: if BagTrace moves a report from e.g. Verified back to Searching, the open report page shows the Edit/Cancel
     buttons again without reload (today the live update only removes buttons; a reload shows them). Found in M3.
 

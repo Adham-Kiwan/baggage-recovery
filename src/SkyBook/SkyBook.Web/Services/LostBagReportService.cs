@@ -77,8 +77,31 @@ public class LostBagReportService(
                 }).ToList(),
             CanEdit = LostReportRules.CanEdit(r.Status),
             CanCancel = LostReportRules.CanCancel(r.Status),
-            Cancel = new CancelLostBagReportViewModel { ReportId = r.Id }
+            IsFinal = !LostReportRules.IsOpen(r.Status),
+            Cancel = new CancelLostBagReportViewModel { ReportId = r.Id },
+            Verifications = BuildVerifications(r),
+            AnswerForm = new AnswerVerificationViewModel
+            {
+                ReportId = r.Id,
+                VerificationId = LostReportRules.AnswerableQuestion(r.Status, r.Verifications)?.VerificationId ?? Guid.Empty
+            }
         };
+    }
+
+    private static List<VerificationViewModel> BuildVerifications(LostBagReport r)
+    {
+        var answerable = LostReportRules.AnswerableQuestion(r.Status, r.Verifications);
+        return r.Verifications
+            .OrderByDescending(v => v.AskedAtUtc).ThenByDescending(v => v.Id)
+            .Select(v => new VerificationViewModel
+            {
+                VerificationId = v.VerificationId,
+                Question = v.Question,
+                AskedAtUtc = v.AskedAtUtc,
+                Answer = v.Answer,
+                AnsweredAtUtc = v.AnsweredAtUtc,
+                IsAnswerable = v == answerable
+            }).ToList();
     }
 
     // ------------------------------------------------------------------ SB-09: report a lost bag
@@ -325,25 +348,26 @@ public class LostBagReportService(
 
     // ------------------------------------------------------------------ SB-12: status change from BagTrace
 
-    public async Task<StatusChangeResult> ApplyStatusChangeAsync(LostReportStatusChanged message, CancellationToken ct = default)
+    public async Task<ReportMessageResult> ApplyStatusChangeAsync(LostReportStatusChanged message, CancellationToken ct = default)
     {
         // 1. Unknown id: nothing to update. Throwing would retry 3x and dead-letter a message that can never succeed.
         var report = await reports.GetByIdAsync(message.ReportId, ct);
-        if (report is null) return new StatusChangeResult(StatusChangeOutcome.UnknownReport);
+        if (report is null) return ReportMessageResult.Unknown();
 
         // 2. Submitted is SkyBook's own initial state; BagTrace can't move a report back to it.
         if (message.NewStatus == LostReportStatus.Submitted)
-            return new StatusChangeResult(StatusChangeOutcome.NotAllowed, report.UserId, report.Status);
+            return new ReportMessageResult(ReportMessageOutcome.NotAllowed, report.UserId, report.Status,
+                Detail: "Submitted is SkyBook's own initial status");
 
         // 3. Final states are final (e.g. the passenger cancelled while this message was in flight).
         if (LostReportRules.FinalStatuses.Contains(report.Status))
-            return new StatusChangeResult(StatusChangeOutcome.ReportIsFinal, report.UserId, report.Status);
+            return new ReportMessageResult(ReportMessageOutcome.ReportIsFinal, report.UserId, report.Status);
 
         // 4. Out of order: RabbitMQ only orders messages within one queue, and a retried message comes back ~10 s later,
         //    so an older change can arrive after a newer one. We compare BagTrace's OccurredAtUtc with the last one we
         //    applied (both stamped by BagTrace's clock) and drop older ones. Equal timestamps are accepted.
         if (report.LastBagTraceStatusAtUtc is { } last && message.OccurredAtUtc < last)
-            return new StatusChangeResult(StatusChangeOutcome.Stale, report.UserId, report.Status);
+            return new ReportMessageResult(ReportMessageOutcome.Stale, report.UserId, report.Status);
 
         var now = DateTime.UtcNow;
         // A timestamp from the future (bad clock / hand-typed test) would make every later message look stale; cap it.
@@ -364,7 +388,8 @@ public class LostBagReportService(
             MessageId = message.MessageId
         });
 
-        return new StatusChangeResult(StatusChangeOutcome.Applied, report.UserId, previous, report.CheckedBag?.TagNumber, occurredAt);
+        return new ReportMessageResult(ReportMessageOutcome.Applied, report.UserId, previous, report.CheckedBag?.TagNumber, occurredAt,
+            report.Status);
     }
 
     // ------------------------------------------------------------------ helpers

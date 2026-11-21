@@ -575,8 +575,8 @@ namespace SkyBook.Web.Data.Migrations
 
                     b.Property<string>("Kind")
                         .IsRequired()
-                        .HasMaxLength(16)
-                        .HasColumnType("nvarchar(16)");
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
 
                     b.Property<Guid?>("MessageId")
                         .HasColumnType("uniqueidentifier");
@@ -603,6 +603,48 @@ namespace SkyBook.Web.Data.Migrations
                     b.HasIndex("ReportId", "ChangedAtUtc");
 
                     b.ToTable("ReportStatusHistory", (string)null);
+                });
+
+            modelBuilder.Entity("SkyBook.Web.Models.Entities.VerificationRequest", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Answer")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime?>("AnsweredAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("AskedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("MessageId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Question")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<Guid>("ReportId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("VerificationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("VerificationId")
+                        .IsUnique();
+
+                    b.HasIndex("ReportId", "AskedAtUtc");
+
+                    b.ToTable("VerificationRequests", (string)null);
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<string>", b =>
@@ -716,6 +758,17 @@ namespace SkyBook.Web.Data.Migrations
                     b.Navigation("Report");
                 });
 
+            modelBuilder.Entity("SkyBook.Web.Models.Entities.VerificationRequest", b =>
+                {
+                    b.HasOne("SkyBook.Web.Models.Entities.LostBagReport", "Report")
+                        .WithMany("Verifications")
+                        .HasForeignKey("ReportId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Report");
+                });
+
             modelBuilder.Entity("SkyBook.Web.Models.Entities.Booking", b =>
                 {
                     b.Navigation("Bags");
@@ -729,6 +782,8 @@ namespace SkyBook.Web.Data.Migrations
             modelBuilder.Entity("SkyBook.Web.Models.Entities.LostBagReport", b =>
                 {
                     b.Navigation("History");
+
+                    b.Navigation("Verifications");
                 });
 #pragma warning restore 612, 618
         }

@@ -42,4 +42,7 @@ public class LostBagReport
     public byte[] RowVersion { get; set; } = [];
 
     public ICollection<ReportStatusHistory> History { get; set; } = [];
+
+    /// <summary>SB-14: ownership questions from BagTrace (several rounds possible).</summary>
+    public ICollection<VerificationRequest> Verifications { get; set; } = [];
 }
