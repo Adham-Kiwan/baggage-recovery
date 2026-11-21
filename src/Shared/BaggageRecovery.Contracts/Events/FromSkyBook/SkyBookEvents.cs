@@ -71,3 +71,15 @@ public sealed record DeliveryPaymentCompleted : IntegrationEvent
     public required string DeliveryAddress { get; init; }
     public required string ContactPhone { get; init; }
 }
+
+/// <summary>
+/// The passenger withdrew their report (e.g. the bag turned up). Allowed in SkyBook while the status is before Paid.
+/// BagTrace should stop searching and mark its LostCase as Cancelled. CorrelationId = ReportId.
+/// </summary>
+[RoutingKey("lostreport.cancelled")]
+public sealed record LostBagReportCancelled : IntegrationEvent
+{
+    public required Guid ReportId { get; init; }
+    /// <summary>Optional free text from the passenger ("found it at home"). Null when not given.</summary>
+    public string? Reason { get; init; }
+}

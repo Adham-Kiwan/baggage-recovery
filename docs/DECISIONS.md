@@ -52,3 +52,12 @@ own backlog and log files to avoid merge conflicts. Shared files change only via
 publishes `BagCheckedIn` for each seeded bag through the outbox, so BagTrace's manifest is filled by the real message flow
 instead of a duplicated seed. Seed tags use the reserved range `SB100000–SB199999`; generated tags use `SB200000–SB999999`.
 Flight seeds are keyed by flight number (dates are relative to the first run), so restarts never duplicate them.
+
+## D-012 · Passengers can cancel a lost report: new message `LostBagReportCancelled` (SH-10)
+The original 10-message catalogue had no way for the passenger to withdraw a report (e.g. the bag turned up at home), so
+BagTrace would keep searching for it. We add `LostBagReportCancelled { ReportId, Reason? }` with routing key
+`lostreport.cancelled` (SkyBook → BagTrace). It's purely additive: the existing `lostreport.#` binding already routes it to
+`bagtrace.inbox`, so no queue or binding changes. SkyBook allows cancelling while the status is **before `Paid`**
+(after payment the courier flow has started, so the passenger must contact support instead). BagTrace marks its LostCase
+`Cancelled` and should not send further status changes for it; if one crosses in flight, SkyBook ignores it (a cancelled
+report is final in SkyBook).
