@@ -72,6 +72,7 @@ public class LostBagReportService(
                     Note = h.Note,
                     ChangedBy = h.ChangedBy,
                     Source = h.Source,
+                    Kind = h.Kind,
                     ChangedAtUtc = h.ChangedAtUtc
                 }).ToList(),
             CanEdit = LostReportRules.CanEdit(r.Status),
@@ -262,6 +263,7 @@ public class LostBagReportService(
         {
             ReportId = report.Id,
             Status = report.Status, // an edit doesn't change the status, but it belongs on the timeline
+            Kind = HistoryEntryKind.DetailsUpdated,
             Note = "You updated the bag details.",
             ChangedBy = report.User?.FullName,
             Source = HistorySource.Passenger,

@@ -40,7 +40,7 @@ else
                         {
                             <div class="small text-muted">@bag.Description</div>
                         }
-                        <div class="small text-muted">Departed @bag.DepartureUtc.ToString("dd MMM yyyy HH:mm") UTC</div>
+                        <div class="small text-muted">@(bag.DepartureUtc <= DateTime.UtcNow ? "Departed" : "Departs") @bag.DepartureUtc.ToString("dd MMM yyyy HH:mm") UTC</div>
                         <div class="mt-auto pt-3">
                             @if (bag.CanReport)
                             {

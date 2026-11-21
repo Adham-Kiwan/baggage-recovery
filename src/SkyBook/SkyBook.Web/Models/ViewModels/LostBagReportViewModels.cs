@@ -94,7 +94,10 @@ public class ReportTimelineEntryViewModel
     public string? Note { get; init; }
     public string? ChangedBy { get; init; }
     public HistorySource Source { get; init; }
+    public HistoryEntryKind Kind { get; init; }
     public DateTime ChangedAtUtc { get; init; }
+
+    public bool IsDetailsUpdate => Kind == HistoryEntryKind.DetailsUpdated;
 }
 
 /// <summary>The report tracking page (SB-11): details, current status, next-step hint and timeline.</summary>

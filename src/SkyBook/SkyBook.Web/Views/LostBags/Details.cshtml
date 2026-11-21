@@ -85,11 +85,18 @@
                     @foreach (var entry in Model.Timeline)
                     {
                         <li class="report-timeline-item">
-                            <span class="report-timeline-dot @LostReportStatusDisplay.BadgeClass(entry.Status)">
-                                <i class="bi @LostReportStatusDisplay.Icon(entry.Status)" aria-hidden="true"></i>
-                            </span>
+                            @if (entry.IsDetailsUpdate)
+                            {
+                                <span class="report-timeline-dot text-bg-light border"><i class="bi bi-pencil-square" aria-hidden="true"></i></span>
+                            }
+                            else
+                            {
+                                <span class="report-timeline-dot @LostReportStatusDisplay.BadgeClass(entry.Status)">
+                                    <i class="bi @LostReportStatusDisplay.Icon(entry.Status)" aria-hidden="true"></i>
+                                </span>
+                            }
                             <div class="d-flex flex-wrap justify-content-between gap-1">
-                                <span class="fw-semibold">@LostReportStatusDisplay.Label(entry.Status)</span>
+                                <span class="fw-semibold">@(entry.IsDetailsUpdate ? "Details updated" : LostReportStatusDisplay.Label(entry.Status))</span>
                                 <span class="small text-muted">@entry.ChangedAtUtc.ToString("dd MMM yyyy HH:mm") UTC</span>
                             </div>
                             @if (!string.IsNullOrWhiteSpace(entry.Note))

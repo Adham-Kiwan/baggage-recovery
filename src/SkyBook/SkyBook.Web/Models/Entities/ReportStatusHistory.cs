@@ -11,6 +11,15 @@ public enum HistorySource
     BagTrace
 }
 
+/// <summary>What kind of timeline entry this is.</summary>
+public enum HistoryEntryKind
+{
+    /// <summary>The report moved to <see cref="ReportStatusHistory.Status"/> (or got a note from staff).</summary>
+    StatusChange,
+    /// <summary>The passenger edited the bag details; the status stayed the same.</summary>
+    DetailsUpdated
+}
+
 /// <summary>One entry of a report's timeline. Rows are only ever added, never changed (an audit trail).</summary>
 public class ReportStatusHistory
 {
@@ -25,6 +34,7 @@ public class ReportStatusHistory
     public string? Note { get; set; }
     public string? ChangedBy { get; set; }
     public HistorySource Source { get; set; }
+    public HistoryEntryKind Kind { get; set; } = HistoryEntryKind.StatusChange;
 
     /// <summary>When it happened (for BagTrace entries: the message's OccurredAtUtc).</summary>
     public DateTime ChangedAtUtc { get; set; } = DateTime.UtcNow;
