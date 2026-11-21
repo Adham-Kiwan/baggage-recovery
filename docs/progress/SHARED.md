@@ -25,6 +25,10 @@ Edited only through `shared/*` branches merged by PR. See `docs/progress/README.
 - [x] **SH-11** Shared demo seed conventions: same demo passenger, flights and bag tags assumed by both apps' seeders
   - Accept: a table in `docs/demo-data.md` that both seeders follow (e.g. tag `SB100001` = demo passenger on SB101).
   - Notes: done 2026-11-21. Each app seeds only its own DB; seeded bags reach BagTrace via `BagCheckedIn` (no ExpectedBag seed in BagTrace). Tags SB100000–SB199999 reserved for seeds.
+- [x] **SH-17** Un-ignore `docs/progress/log/` (the `[Ll]og/` rule in `.gitignore` also matched it, so no session log was ever committed)
+  - Accept: `git check-ignore docs/progress/log/shared.md` prints nothing; logs are committed and pulled like the progress files.
+  - Notes: done 2026-11-21 (found while closing M2). Commits `log/shared.md`; each owner commits their own log file.
+    If `git pull` says an untracked `docs/progress/log/*.md` would be overwritten, move your local copy aside, pull, then merge your entries back.
 
 ## M3–M5 · Integration checkpoints (run together, full Docker stack)
 - [ ] **IC-1** Lost report flow · deps: SB-06, SB-09, SB-11, SB-12, SB-13, BT-06, BT-07, BT-08, BT-09
