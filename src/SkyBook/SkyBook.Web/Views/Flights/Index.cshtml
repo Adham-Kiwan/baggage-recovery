@@ -1,0 +1,53 @@
+@model List<SkyBook.Web.Models.ViewModels.FlightListItemViewModel>
+@{
+    ViewData["Title"] = "Flights";
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h1 class="h3 mb-0">Flights</h1>
+    <a asp-action="Create" class="btn btn-primary"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>New flight</a>
+</div>
+
+@if (Model.Count == 0)
+{
+    <div class="card border-0 shadow-sm">
+        <div class="card-body text-center py-5 text-muted">
+            <i class="bi bi-calendar-x fs-1" aria-hidden="true"></i>
+            <p class="mt-2 mb-0">No flights yet. Create the first one.</p>
+        </div>
+    </div>
+}
+else
+{
+    <div class="card border-0 shadow-sm">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Flight</th><th>Route</th><th>Departure (UTC)</th><th class="d-none d-md-table-cell">Arrival (UTC)</th>
+                        <th>Seats</th><th class="text-end">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                @foreach (var item in Model)
+                {
+                    var f = item.Flight;
+                    var past = f.DepartureUtc <= DateTime.UtcNow;
+                    <tr class="@(past ? "text-muted" : "")">
+                        <td class="fw-semibold">@f.FlightNumber</td>
+                        <td class="flight-route text-nowrap">@f.Origin <i class="bi bi-arrow-right" aria-hidden="true"></i> @f.Destination</td>
+                        <td class="text-nowrap">@f.DepartureUtc.ToString("ddd dd MMM yyyy HH:mm")
+                            @if (past) { <span class="badge text-bg-secondary ms-1">Departed</span> }</td>
+                        <td class="text-nowrap d-none d-md-table-cell">@f.ArrivalUtc.ToString("ddd dd MMM HH:mm")</td>
+                        <td class="text-nowrap">@item.BookedSeats / @f.Capacity</td>
+                        <td class="text-end text-nowrap">
+                            <a asp-action="Edit" asp-route-id="@f.Id" class="btn btn-sm btn-outline-primary" title="Edit"><i class="bi bi-pencil" aria-hidden="true"></i><span class="visually-hidden">Edit</span></a>
+                            <a asp-action="Delete" asp-route-id="@f.Id" class="btn btn-sm btn-outline-danger" title="Delete"><i class="bi bi-trash" aria-hidden="true"></i><span class="visually-hidden">Delete</span></a>
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}
