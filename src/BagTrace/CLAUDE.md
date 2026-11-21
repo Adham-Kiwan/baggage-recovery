@@ -1,6 +1,6 @@
 # BagTrace (airport staff app): scope for Claude sessions
 
-Owner: **teammate**. Progress: `docs/progress/BAGTRACE.md`. Log: `docs/progress/log/bagtrace.md`.
+Owner: **Hassan Kleit** (only Hassan's sessions edit this app; Adham's sessions may only read it). Progress: `docs/progress/BAGTRACE.md`. Log: `docs/progress/log/bagtrace.md`.
 Task IDs: `BT-xx`. Branches: `feature/bagtrace-<id>-<slug>`.
 
 ## What BagTrace does

@@ -2,8 +2,8 @@
 
 ## Context
 Advanced Programming (.NET) course project, 2026-2027. The brief asks for two separate ASP.NET Core MVC apps, each with its own database, that talk **only through RabbitMQ**, plus a shared contracts library. The accepted topic is:
-- **SkyBook** (passenger/client app). Owner: **Adham**.
-- **BagTrace** (airport staff/admin and reporting app). Owner: **friend**.
+- **SkyBook** (passenger/client app). Owner: **Adham Kiwan**.
+- **BagTrace** (airport staff/admin and reporting app). Owner: **Hassan Kleit**.
 
 This plan locks the tech stack, the domain, the message catalogue and the repo layout, so the two of you can build in parallel without stepping on each other. The grade leans heavily on the oral defense, so where there was a choice, the plan picks the explicit, explainable option over "magic".
 
@@ -38,7 +38,7 @@ BaggageRecovery/
 │  │  └─ BaggageRecovery.Messaging/   # RabbitMQ connection, topology setup, publisher (confirms),
 │  │                                  # ConsumerBase<T> (BackgroundService), retry/DLQ, Outbox + Inbox entities & processor
 │  ├─ SkyBook/SkyBook.Web/            # Adham
-│  └─ BagTrace/BagTrace.Web/          # friend
+│  └─ BagTrace/BagTrace.Web/          # Hassan Kleit
 ```
 Inside each Web project, the layers are folders, and every service and repository sits behind an interface:
 `Controllers/ Models/(Entities, ViewModels) Data/(DbContext, Migrations, Seed) Repositories/ Services/ Messaging/(Consumers, Handlers) Hubs/ Views/ wwwroot/`.
@@ -93,9 +93,9 @@ Every message carries a base `IntegrationEvent` with `MessageId (Guid)`, `Correl
 7. BagTrace reports: cases per day, status breakdown, average recovery time, match rate, delivery revenue, top flights/routes, with export to PDF and Excel.
 
 ## Feature ownership
-**Adham — SkyBook:** Identity (Passenger/Admin), Flight CRUD (admin), booking flow, bag check-in, lost report create/edit/cancel, tracking timeline + SignalR `PassengerHub` (user-scoped groups), verification answer page, FakePay checkout + `PaymentTransaction`, consumers for the 5 BagTrace→SkyBook messages, passenger notifications.
+**Adham Kiwan — SkyBook:** Identity (Passenger/Admin), Flight CRUD (admin), booking flow, bag check-in, lost report create/edit/cancel, tracking timeline + SignalR `PassengerHub` (user-scoped groups), verification answer page, FakePay checkout + `PaymentTransaction`, consumers for the 5 BagTrace→SkyBook messages, passenger notifications.
 
-**Friend — BagTrace:** Identity (Admin/Manager/Staff), staff user management, LostCase list/detail, FoundBag CRUD + photo upload + `GeminiBagAnalyzer : IBagImageAnalyzer`, matching engine, verification workflow, delivery management, `StaffHub` live dashboard, Chart.js reports + QuestPDF/ClosedXML export, consumers for the 5 SkyBook→BagTrace messages.
+**Hassan Kleit — BagTrace:** Identity (Admin/Manager/Staff), staff user management, LostCase list/detail, FoundBag CRUD + photo upload + `GeminiBagAnalyzer : IBagImageAnalyzer`, matching engine, verification workflow, delivery management, `StaffHub` live dashboard, Chart.js reports + QuestPDF/ClosedXML export, consumers for the 5 SkyBook→BagTrace messages.
 
 **Shared (pair on it in week 1, then change only via a PR you both review):** Contracts, the Messaging library, docker-compose, `.env.example`, `docs/message-catalogue.md`, architecture diagram.
 
@@ -103,7 +103,7 @@ Every message carries a base `IntegrationEvent` with `MessageId (Guid)`, `Correl
 1. **Foundation (together):** create the repo and `.sln`; write docker-compose (sqlserver, rabbitmq) and `.env.example`; scaffold both MVC apps with Identity + EF; write Contracts (all 10 messages) and the Messaging lib (topology, publisher, ConsumerBase, Outbox, Inbox). **Exit test:** a ping message makes a round trip SkyBook → BagTrace → SkyBook through the outbox.
 2. **Core CRUD (parallel):** SkyBook flights/bookings/bags; BagTrace found bags/cases/staff. Seed data in both.
 3. **Lost-bag workflow (parallel, integrate often):** messages 1–4 and 6–7 wired end to end; SignalR on both sides.
-4. **Advanced:** Gemini vision + matching (friend); FakePay + delivery flow (Adham); messages 5, 8–10.
+4. **Advanced:** Gemini vision + matching (Hassan); FakePay + delivery flow (Adham); messages 5, 8–10.
 5. **Reporting & polish:** dashboard, exports, validation everywhere, error pages, health checks, logging review, responsive UI pass.
 6. **Delivery:** Dockerfiles for both apps in compose, docs (features, diagram, message catalogue, screenshots), rehearse the 3–5 min demo. Each of you should be able to explain the *other* app's message handling too.
 

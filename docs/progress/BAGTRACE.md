@@ -1,6 +1,6 @@
 # BagTrace backlog (`BT`)
 
-Owner: teammate. Only BagTrace sessions edit this file. Format: see `docs/progress/README.md`.
+Owner: Hassan Kleit. Only BagTrace sessions edit this file. Format: see `docs/progress/README.md`.
 
 **Current milestone: M2 (Core CRUD)**
 

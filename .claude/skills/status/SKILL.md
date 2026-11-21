@@ -8,7 +8,7 @@ description: Show the overall progress of the baggage project, including per-mil
 1. If a remote exists, `git fetch` and mention whether `main` has commits this checkout doesn't have yet
    (the other developer's progress lives there). Don't merge or switch branches.
 2. Read `docs/progress/SHARED.md`, `SKYBOOK.md` and `BAGTRACE.md`. If `main` is ahead, read them from `origin/main`
-   with `git show origin/main:docs/progress/<file>` so the picture includes the teammate's work.
+   with `git show origin/main:docs/progress/<file>` so the picture includes Hassan's or Adham's latest work.
 3. Report:
    - A table: milestone × (SkyBook, BagTrace, Shared) → done/total.
    - Tasks `[~]` (with dates; flag any older than 3 days as possibly stale) and `[!]` blocked (with reasons).

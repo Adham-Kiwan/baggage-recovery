@@ -1,6 +1,6 @@
 # SkyBook backlog (`SB`)
 
-Owner: Adham. Only SkyBook sessions edit this file. Format: see `docs/progress/README.md`.
+Owner: Adham Kiwan. Only SkyBook sessions edit this file. Format: see `docs/progress/README.md`.
 
 **Current milestone: M2 (Core CRUD)**
 

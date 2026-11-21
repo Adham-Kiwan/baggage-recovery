@@ -17,8 +17,8 @@ Edited only through `shared/*` branches merged by PR. See `docs/progress/README.
 - [x] **SH-08** Claude workflow: CLAUDE.md files, progress tracking, `/next` `/done` `/handoff` `/status` skills
 
 ## M2 · Core CRUD
-- [ ] **SH-09** Create the GitHub repo, push `main`, protect `main` (PR required), add the teammate as collaborator
-  - Accept: both laptops can clone; `docker compose up --build` works on the teammate's machine too.
+- [ ] **SH-09** Create the GitHub repo, push `main`, protect `main` (PR required), add Hassan Kleit as collaborator
+  - Accept: both laptops can clone; `docker compose up --build` works on Hassan's machine too.
   - Notes: done by the humans (needs their GitHub accounts).
 - [ ] **SH-10** Contract addition: `LostBagReportCancelled` (SkyBook → BagTrace, key `lostreport.cancelled`)
   - Accept: record in Contracts, catalogue + DECISIONS updated, both apps build. (Needed by SB-10 / BT-07.)

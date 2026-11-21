@@ -1,7 +1,7 @@
 # Personal Claude settings (copy to CLAUDE.local.md, which is git-ignored and loaded automatically)
 
-Developer: <your name>
-Owned app: <SkyBook | BagTrace>
+Developer: <Adham Kiwan | Hassan Kleit>
+Owned app: <SkyBook (Adham) | BagTrace (Hassan)>
 Task prefix: <SB | BT>
 Progress file: docs/progress/<SKYBOOK | BAGTRACE>.md
 Log file: docs/progress/log/<skybook | bagtrace>.md

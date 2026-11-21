@@ -1,6 +1,6 @@
 # SkyBook (passenger app): scope for Claude sessions
 
-Owner: **Adham**. Progress: `docs/progress/SKYBOOK.md`. Log: `docs/progress/log/skybook.md`.
+Owner: **Adham Kiwan** (only Adham's sessions edit this app; Hassan's sessions may only read it). Progress: `docs/progress/SKYBOOK.md`. Log: `docs/progress/log/skybook.md`.
 Task IDs: `SB-xx`. Branches: `feature/skybook-<id>-<slug>`.
 
 ## What SkyBook does

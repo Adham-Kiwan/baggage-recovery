@@ -1,7 +1,8 @@
 # Airport Lost Baggage & Recovery: Claude Code guide
 
 Two ASP.NET Core MVC apps (.NET 10) that talk **only through RabbitMQ**:
-**SkyBook** (passenger app, owner: Adham) and **BagTrace** (airport staff app, owner: the teammate).
+**SkyBook** (passenger app, the first app, owner: **Adham Kiwan**) and **BagTrace** (airport staff app, the second app,
+owner: **Hassan Kleit**).
 University course project ("Advanced Programming"). Students must **explain every design choice orally**,
 so clear, explainable code beats clever code.
 
@@ -34,12 +35,23 @@ If something couldn't be checked (e.g. needs the other app), say so in the log a
 ### Status markers (used in `docs/progress/*.md`)
 `[ ]` todo · `[~]` in progress (add date) · `[x]` done · `[!]` blocked (say why) · `[-]` dropped (say why)
 
-## Ownership (prevents the two developers from colliding)
+## Team & ownership (prevents the two developers from colliding)
+
+| Developer | App | Task prefix | Branches |
+|---|---|---|---|
+| **Adham Kiwan** | SkyBook (first app) only | `SB-xx` | `feature/skybook-*` |
+| **Hassan Kleit** | BagTrace (second app) only | `BT-xx` | `feature/bagtrace-*` |
+
+**Hard rule for every session:** first identify the developer from `CLAUDE.local.md`. If it's missing, ask
+"Are you Adham (SkyBook) or Hassan (BagTrace)?" and create it from `CLAUDE.local.md.example` before doing anything else.
+Then **only edit the owned app's files**. If asked to change the other developer's app, don't do it. Instead, explain
+that the app belongs to Adham or Hassan, and offer to write the request as a new task in their backlog file through a
+`shared/*` PR, or as a note for them. Reading the other app's code to understand it is fine.
 
 | Path | Owner | Rule |
 |---|---|---|
-| `src/SkyBook/**`, `docs/progress/SKYBOOK.md`, `docs/progress/log/skybook.md` | Adham | Only SkyBook sessions edit these. |
-| `src/BagTrace/**`, `docs/progress/BAGTRACE.md`, `docs/progress/log/bagtrace.md` | Teammate | Only BagTrace sessions edit these. |
+| `src/SkyBook/**`, `docs/progress/SKYBOOK.md`, `docs/progress/log/skybook.md` | Adham Kiwan | Only Adham's sessions edit these. |
+| `src/BagTrace/**`, `docs/progress/BAGTRACE.md`, `docs/progress/log/bagtrace.md` | Hassan Kleit | Only Hassan's sessions edit these. |
 | `src/Shared/**`, `docker-compose.yml`, `docs/message-catalogue.md`, `docs/progress/SHARED.md`, `docs/DECISIONS.md`, this file | Both | Only via an `SH-xx` task on a `shared/*` branch, merged by PR reviewed by the other person. |
 
 **Contract change protocol:** adding or changing a message means an `SH` task that updates
