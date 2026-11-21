@@ -66,3 +66,6 @@ body { background-color: #f5f7fb; }
 .form-floating > .form-control-plaintext:focus::placeholder, .form-floating > .form-control:focus::placeholder {
   text-align: start;
 }
+
+/* Hide empty validation summaries (no errors yet) so they don't render as an empty red alert. */
+.validation-summary-valid { display: none; }

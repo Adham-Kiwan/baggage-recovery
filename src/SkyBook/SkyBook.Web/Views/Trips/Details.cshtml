@@ -11,6 +11,9 @@
     </ol>
 </nav>
 
+@* Outside the form on purpose: a rule error (e.g. "check-in is closed") must show even when the form is hidden. *@
+<div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+
 <div class="row g-4">
     <div class="col-12 col-lg-5">
         <div class="card border-0 shadow-sm">
@@ -88,7 +91,6 @@
                     <h2 class="h5">Check in a bag</h2>
                     <p class="small text-muted">You can check in @Model.BagsRemaining more bag@(Model.BagsRemaining == 1 ? "" : "s") on this booking (max 3). Each bag gets a unique tag.</p>
                     <form asp-action="CheckInBag" method="post" novalidate>
-                        <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
                         <input type="hidden" asp-for="NewBag.BookingId" />
                         <div class="row g-3">
                             <div class="col-12 col-sm-6">
@@ -107,7 +109,7 @@
                             </div>
                             <div class="col-12 col-sm-6">
                                 <label asp-for="NewBag.WeightKg" class="form-label"></label>
-                                <input asp-for="NewBag.WeightKg" class="form-control" type="number" step="0.1" min="0.5" max="32" />
+                                <input asp-for="NewBag.WeightKg" class="form-control" type="number" step="0.1" />
                                 <span asp-validation-for="NewBag.WeightKg" class="text-danger small"></span>
                             </div>
                             <div class="col-12">
