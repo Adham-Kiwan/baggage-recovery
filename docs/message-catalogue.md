@@ -35,6 +35,7 @@ Payloads are JSON (enums as strings). Messages are published as **persistent**, 
 | 3 | `LostBagReportUpdated` | `lostreport.updated` | Passenger edits the description | ReportId, BagType, Color, Brand, Description, LastSeenLocation |
 | 4 | `VerificationAnswered` | `lostreport.verification.answered` | Passenger answers an ownership question | ReportId, VerificationId, Answer |
 | 5 | `DeliveryPaymentCompleted` | `payment.completed` | FakePay payment succeeds | ReportId, QuoteId, TransactionId, Amount, Currency, DeliveryAddress, ContactPhone |
+| 11 | `LostBagReportCancelled` | `lostreport.cancelled` | Passenger cancels their report (allowed before `Paid`) | ReportId, Reason (optional) |
 
 ## BagTrace → SkyBook (exchange `bagtrace.events`, queue `skybook.inbox`)
 

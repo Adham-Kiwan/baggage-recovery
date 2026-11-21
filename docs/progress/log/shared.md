@@ -1,5 +1,18 @@
 # Shared session log (newest first)
 
+## 2026-11-21 · SH-10 `LostBagReportCancelled` contract · done
+- **Changed:** `Contracts/Events/FromSkyBook/SkyBookEvents.cs` (new record), `docs/message-catalogue.md` (row 11),
+  `docs/DECISIONS.md` (D-012), `SHARED.md` (SH-10 `[x]`).
+- **How to test:** `dotnet build BaggageRecovery.sln`. Once SB-10 is in, cancel a report in SkyBook (BagTrace stopped) →
+  RabbitMQ UI → `bagtrace.inbox` → Get messages shows `type = LostBagReportCancelled`, routing key `lostreport.cancelled`.
+- **Defense notes:**
+  - Adding a message is additive: a new record + routing key. `Topology.Bindings` already binds `lostreport.#` to
+    `bagtrace.inbox`, so no topology change is needed and nothing existing breaks.
+  - Until BagTrace registers a handler (BT-07), its consumer treats the type as unknown and dead-letters it (poison rule),
+    so BT-07 should be done before IC-1.
+  - `Reason` is optional so SkyBook can send it without forcing the passenger to type one.
+- **Next / open issues:** Hassan to review the PR and implement the BT-07 handler (mark the LostCase `Cancelled`).
+
 ## 2026-11-21 · SH-17 Un-ignore the session logs · done
 - **Changed:** `.gitignore` (negation `!docs/progress/log/`), `SHARED.md`; this file is now tracked.
 - **How to test:** `git check-ignore -v docs/progress/log/shared.md` prints nothing; `git ls-files docs/progress/log` lists the logs.
