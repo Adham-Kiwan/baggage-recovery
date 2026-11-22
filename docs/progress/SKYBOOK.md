@@ -2,7 +2,7 @@
 
 Owner: Adham Kiwan. Only SkyBook sessions edit this file. Format: see `docs/progress/README.md`.
 
-**Current milestone: M5 (Polish)**
+**Current milestone: M6 (Delivery)**
 
 ## M2 · Core CRUD
 - [x] **SB-01** Domain model + repository/service skeleton · deps: none
@@ -77,12 +77,15 @@ Owner: Adham Kiwan. Only SkyBook sessions edit this file. Format: see `docs/prog
   - Notes: done 2026-11-22. `Notification` created by every applied BagTrace message in the handler's transaction; bell + notifications page update live after commit (count re-fetched from the DB); mark-read / open / mark-all-read; other users see nothing.
 
 ## M5 · Polish
-- [~] **SB-19** (2026-11-22) Admin overview pages · deps: SB-09
+- [x] **SB-19** Admin overview pages · deps: SB-09
   - Accept: Admin can view all bookings and lost reports (read-only, filters, paging).
-- [~] **SB-20** (2026-11-22) Validation & error-handling pass · deps: M4
+  - Notes: done 2026-11-22. Admin → Bookings / Lost reports (read-only, GET filters in the query string, 20 per page, summary tiles) + read-only report detail (payments, questions, timeline). Separate `IAdminOverviewRepository` so passenger queries never lose their user filter. Paging tested with `Admin__PageSize=2`.
+- [x] **SB-20** Validation & error-handling pass · deps: M4
   - Accept: every form has server + client validation; friendly 404/500 pages; no unhandled exceptions in the logs during a full demo run.
-- [~] **SB-21** (2026-11-22) UI/responsive polish · deps: M4
+  - Notes: done 2026-11-22. Friendly 400/403/404/500 pages in every environment (`UseExceptionHandler` + `UseStatusCodePagesWithReExecute`), details only in the log + a support reference; all forms already had server + client validation (audited). Test run: no app errors in the log (only infrastructure outages).
+- [x] **SB-21** UI/responsive polish · deps: M4
   - Accept: consistent cards/badges/icons; checked at 375px width; empty states on every list.
+  - Notes: done 2026-11-22. All passenger + admin pages checked at 375px (no horizontal scroll) and 768px; navbar collapses below 992px with no wrapping labels; brand-coloured pager; live "Your action needed" pill on Lost Bags; empty states everywhere.
 - [x] **SB-23** Review `MultipleActiveResultSets=true` in the SkyBook connection string · deps: none
   - Accept: EF logs "Savepoints are disabled because MARS is enabled" on every explicit transaction (booking, inbox consumer).
     Decide whether MARS is needed; if not, remove it from `appsettings.Development.json` (and ask for the compose change via an SH task).
