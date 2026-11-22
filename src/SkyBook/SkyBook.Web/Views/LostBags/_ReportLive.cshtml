@@ -97,25 +97,7 @@
         <div class="card border-0 shadow-sm">
             <div class="card-body">
                 <h2 class="h5 mb-3">Timeline</h2>
-                <ol class="report-timeline list-unstyled mb-0" id="report-timeline">
-                    @foreach (var entry in Model.Timeline)
-                    {
-                        <li class="report-timeline-item">
-                            <span class="report-timeline-dot @TimelineDisplay.DotClass(entry)">
-                                <i class="bi @TimelineDisplay.Icon(entry)" aria-hidden="true"></i>
-                            </span>
-                            <div class="d-flex flex-wrap justify-content-between gap-1">
-                                <span class="fw-semibold">@TimelineDisplay.Title(entry)</span>
-                                <span class="small text-muted">@entry.ChangedAtUtc.ToString("dd MMM yyyy HH:mm") UTC</span>
-                            </div>
-                            @if (!string.IsNullOrWhiteSpace(entry.Note))
-                            {
-                                <div class="small text-break">@entry.Note</div>
-                            }
-                            <div class="small text-muted">@TimelineDisplay.Who(entry)</div>
-                        </li>
-                    }
-                </ol>
+                <partial name="_ReportTimeline" model="Model.Timeline" />
             </div>
         </div>
     </div>

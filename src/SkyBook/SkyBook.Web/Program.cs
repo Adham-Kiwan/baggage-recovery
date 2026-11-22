@@ -66,6 +66,8 @@ builder.Services.AddScoped<IFakePayGateway, FakePayGateway>();
 builder.Services.AddScoped<IPassengerNotifier, PassengerNotifier>();
 builder.Services.AddScoped<INotificationRepository, NotificationRepository>();
 builder.Services.AddScoped<INotificationService, NotificationService>();
+builder.Services.AddScoped<IAdminOverviewRepository, AdminOverviewRepository>();
+builder.Services.AddScoped<IAdminOverviewService, AdminOverviewService>();
 
 // ---- RabbitMQ messaging: outbox publisher + inbox consumer (BackgroundServices) ----
 builder.Services.AddRabbitMqMessaging<ApplicationDbContext>(builder.Configuration)

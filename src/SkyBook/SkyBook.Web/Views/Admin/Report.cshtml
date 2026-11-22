@@ -1,0 +1,100 @@
+@model SkyBook.Web.Models.ViewModels.AdminReportDetailsViewModel
+@using SkyBook.Web.Helpers
+@using SkyBook.Web.Models.Entities
+@{
+    ViewData["Title"] = $"Report {Model.TagNumber}";
+}
+<nav aria-label="breadcrumb">
+    <ol class="breadcrumb small">
+        <li class="breadcrumb-item"><a asp-action="Reports">All lost reports</a></li>
+        <li class="breadcrumb-item active" aria-current="page">@Model.TagNumber</li>
+    </ol>
+</nav>
+
+<div class="row g-4">
+    <div class="col-12 col-lg-5">
+        @if (Model.Resolution is { } resolution)
+        {
+            <div class="alert alert-success small d-flex gap-2"><i class="bi @DeliveryDisplay.ResolutionIcon(resolution)" aria-hidden="true"></i>
+                <div><strong>@DeliveryDisplay.Resolution(resolution).</strong> @Model.ResolutionNote</div></div>
+        }
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-start gap-2 mb-3">
+                    <div><div class="small text-muted">Bag tag</div><div class="fs-5 tag-number">@Model.TagNumber</div></div>
+                    <partial name="~/Views/LostBags/_ReportStatusBadge.cshtml" model="Model.Status" />
+                </div>
+                <dl class="row small mb-0">
+                    <dt class="col-5">Passenger</dt><dd class="col-7 text-break">@Model.PassengerName<br />@Model.PassengerEmail<br />@Model.ContactPhone</dd>
+                    <dt class="col-5">Flight</dt><dd class="col-7">@Model.FlightNumber · @Model.Route<br />@Model.FlightDepartureUtc.ToString("dd MMM yyyy HH:mm") UTC</dd>
+                    <dt class="col-5">Bag</dt><dd class="col-7">@Model.Color · @EnumDisplay.Humanize(Model.BagType)</dd>
+                    <dt class="col-5">Brand</dt><dd class="col-7">@(Model.Brand ?? "—")</dd>
+                    <dt class="col-5">Last seen</dt><dd class="col-7">@(Model.LastSeenLocation ?? "—")</dd>
+                    <dt class="col-5">Description</dt><dd class="col-7 text-break">@Model.Description</dd>
+                    <dt class="col-5">Delivery address</dt><dd class="col-7 text-break">@(Model.DeliveryAddress ?? "—")</dd>
+                    <dt class="col-5">Reported</dt><dd class="col-7">@Model.CreatedAtUtc.ToString("dd MMM yyyy HH:mm") UTC</dd>
+                    <dt class="col-5">Last update</dt><dd class="col-7">@Model.UpdatedAtUtc.ToString("dd MMM yyyy HH:mm") UTC</dd>
+                </dl>
+            </div>
+        </div>
+
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-body">
+                <h2 class="h6 mb-3"><i class="bi bi-credit-card me-2 text-brand" aria-hidden="true"></i>FakePay payments</h2>
+                @if (Model.Payments.Count == 0)
+                {
+                    <p class="small text-muted mb-0">No payment attempts.</p>
+                }
+                else
+                {
+                    <ul class="list-unstyled small mb-0">
+                        @foreach (var p in Model.Payments)
+                        {
+                            <li class="border-top pt-2 mt-2">
+                                <div class="d-flex flex-wrap justify-content-between gap-1">
+                                    <span class="font-monospace text-break">@p.TransactionId</span>
+                                    <span class="badge @(p.Status == PaymentStatus.Succeeded ? "text-bg-success" : p.Status == PaymentStatus.Failed ? "text-bg-danger" : "text-bg-secondary")">@p.Status</span>
+                                </div>
+                                <div>@Money.Format(p.Amount, p.Currency)@(p.CardLast4 is null ? "" : $" · {p.CardBrand} •••• {p.CardLast4}")</div>
+                                @if (p.FailureReason is not null) { <div class="text-danger">@p.FailureReason</div> }
+                                <div class="text-muted">@((p.CompletedAtUtc ?? p.CreatedAtUtc).ToString("dd MMM yyyy HH:mm")) UTC</div>
+                            </li>
+                        }
+                    </ul>
+                }
+            </div>
+        </div>
+
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-body">
+                <h2 class="h6 mb-3"><i class="bi bi-patch-question me-2 text-brand" aria-hidden="true"></i>Ownership questions</h2>
+                @if (Model.Verifications.Count == 0)
+                {
+                    <p class="small text-muted mb-0">No questions asked.</p>
+                }
+                else
+                {
+                    <ul class="list-unstyled small mb-0">
+                        @foreach (var v in Model.Verifications)
+                        {
+                            <li class="border-top pt-2 mt-2">
+                                <div class="fw-semibold text-break">@v.Question</div>
+                                <div class="text-break">@(v.Answer ?? "(not answered)")</div>
+                                <div class="text-muted">Asked @v.AskedAtUtc.ToString("dd MMM HH:mm")@(v.AnsweredAtUtc is { } a ? $" · answered {a:dd MMM HH:mm}" : "") UTC</div>
+                            </li>
+                        }
+                    </ul>
+                }
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12 col-lg-7">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body">
+                <h2 class="h5 mb-3">Timeline</h2>
+                <partial name="_ReportTimeline" model="Model.Timeline" />
+            </div>
+        </div>
+    </div>
+</div>

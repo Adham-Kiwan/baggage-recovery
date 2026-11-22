@@ -77,11 +77,11 @@ Owner: Adham Kiwan. Only SkyBook sessions edit this file. Format: see `docs/prog
   - Notes: done 2026-11-22. `Notification` created by every applied BagTrace message in the handler's transaction; bell + notifications page update live after commit (count re-fetched from the DB); mark-read / open / mark-all-read; other users see nothing.
 
 ## M5 · Polish
-- [ ] **SB-19** Admin overview pages · deps: SB-09
+- [~] **SB-19** (2026-11-22) Admin overview pages · deps: SB-09
   - Accept: Admin can view all bookings and lost reports (read-only, filters, paging).
-- [ ] **SB-20** Validation & error-handling pass · deps: M4
+- [~] **SB-20** (2026-11-22) Validation & error-handling pass · deps: M4
   - Accept: every form has server + client validation; friendly 404/500 pages; no unhandled exceptions in the logs during a full demo run.
-- [ ] **SB-21** UI/responsive polish · deps: M4
+- [~] **SB-21** (2026-11-22) UI/responsive polish · deps: M4
   - Accept: consistent cards/badges/icons; checked at 375px width; empty states on every list.
 - [x] **SB-23** Review `MultipleActiveResultSets=true` in the SkyBook connection string · deps: none
   - Accept: EF logs "Savepoints are disabled because MARS is enabled" on every explicit transaction (booking, inbox consumer).

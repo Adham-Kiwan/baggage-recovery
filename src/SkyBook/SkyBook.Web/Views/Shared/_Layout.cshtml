@@ -14,6 +14,9 @@
     @{
         string Active(string controller) =>
             string.Equals(ViewContext.RouteData.Values["controller"]?.ToString(), controller, StringComparison.OrdinalIgnoreCase) ? "active" : "";
+        string ActiveAction(string controller, string action) =>
+            Active(controller) == "active"
+            && string.Equals(ViewContext.RouteData.Values["action"]?.ToString(), action, StringComparison.OrdinalIgnoreCase) ? "active" : "";
     }
     <header>
         <nav class="navbar navbar-expand-md navbar-dark app-navbar shadow-sm mb-4">
@@ -51,6 +54,16 @@
                             <li class="nav-item">
                                 <a class="nav-link @Active("Flights")" asp-area="" asp-controller="Flights" asp-action="Index">
                                     <i class="bi bi-calendar3 me-1" aria-hidden="true"></i>Flights
+                                </a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link @ActiveAction("Admin", "Bookings")" asp-area="" asp-controller="Admin" asp-action="Bookings">
+                                    <i class="bi bi-ticket-perforated me-1" aria-hidden="true"></i>Bookings
+                                </a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link @(ActiveAction("Admin", "Reports") + ActiveAction("Admin", "Report"))" asp-area="" asp-controller="Admin" asp-action="Reports">
+                                    <i class="bi bi-suitcase2 me-1" aria-hidden="true"></i>Lost reports
                                 </a>
                             </li>
                             <li class="nav-item">

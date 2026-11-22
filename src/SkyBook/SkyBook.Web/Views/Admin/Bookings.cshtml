@@ -1,0 +1,77 @@
+@model SkyBook.Web.Models.ViewModels.AdminBookingsPageViewModel
+@using SkyBook.Web.Helpers
+@using SkyBook.Web.Models.Entities
+@using SkyBook.Web.Models.ViewModels
+@{
+    ViewData["Title"] = "All bookings";
+    var f = Model.Filter;
+}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h1 class="h3 mb-0">All bookings</h1>
+    <span class="badge text-bg-light border"><i class="bi bi-eye me-1" aria-hidden="true"></i>Read-only</span>
+</div>
+
+@* GET form: filters live in the query string, so a filtered list can be bookmarked or shared. *@
+<form method="get" asp-action="Bookings" class="card border-0 shadow-sm mb-3" role="search">
+    <div class="card-body row g-2 align-items-end">
+        <div class="col-12 col-md-6">
+            <label asp-for="Filter.Q" class="form-label small"></label>
+            <input asp-for="Filter.Q" name="q" class="form-control form-control-sm" maxlength="50" placeholder="Reference, flight, passenger name or email" />
+        </div>
+        <div class="col-7 col-md-3">
+            <label asp-for="Filter.Status" class="form-label small"></label>
+            <select asp-for="Filter.Status" name="status" class="form-select form-select-sm" asp-items="EnumDisplay.SelectList<BookingStatus>()">
+                <option value="">All</option>
+            </select>
+        </div>
+        <div class="col-5 col-md-3 d-flex gap-2">
+            <button type="submit" class="btn btn-primary btn-sm flex-grow-1"><i class="bi bi-funnel me-1" aria-hidden="true"></i>Filter</button>
+            <a asp-action="Bookings" class="btn btn-outline-secondary btn-sm" title="Clear filters">Clear</a>
+        </div>
+    </div>
+</form>
+
+@if (Model.Result.TotalCount == 0)
+{
+    <div class="card border-0 shadow-sm">
+        <div class="card-body text-center py-5 text-muted">
+            <i class="bi bi-ticket-perforated fs-1" aria-hidden="true"></i>
+            <p class="mt-2 mb-0">@(string.IsNullOrWhiteSpace(f.Q) && f.Status is null ? "No bookings yet." : "No bookings match these filters.")</p>
+        </div>
+    </div>
+}
+else
+{
+    <div class="card border-0 shadow-sm overflow-hidden" style="min-width: 0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0 small">
+                <thead class="table-light">
+                    <tr>
+                        <th>Reference</th><th>Passenger</th><th>Flight</th><th class="d-none d-lg-table-cell">Seat</th>
+                        <th class="d-none d-md-table-cell">Bags</th><th>Status</th><th class="d-none d-lg-table-cell">Booked (UTC)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var b in Model.Result.Items)
+                    {
+                        <tr>
+                            <td class="tag-number text-nowrap">@b.Reference</td>
+                            <td><div>@b.PassengerName</div><div class="text-muted text-break">@b.PassengerEmail</div></td>
+                            <td class="text-nowrap"><div class="fw-semibold">@b.FlightNumber · @b.Route</div><div class="text-muted">@b.DepartureUtc.ToString("dd MMM yyyy HH:mm")</div></td>
+                            <td class="d-none d-lg-table-cell">@b.SeatNumber</td>
+                            <td class="d-none d-md-table-cell">@b.BagCount</td>
+                            <td>
+                                @if (b.Status == BookingStatus.Cancelled) { <span class="badge text-bg-secondary">Cancelled</span> }
+                                else if (b.HasDeparted) { <span class="badge text-bg-dark">Flown</span> }
+                                else { <span class="badge text-bg-success">Confirmed</span> }
+                            </td>
+                            <td class="d-none d-lg-table-cell text-nowrap">@b.BookedAtUtc.ToString("dd MMM yyyy HH:mm")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}
+@{ var pager = PagerViewModel.For(Model.Result, "Bookings", ("q", f.Q), ("status", f.Status)); }
+<partial name="_Pager" model="pager" />

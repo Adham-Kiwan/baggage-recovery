@@ -1,0 +1,29 @@
+@model List<SkyBook.Web.Models.ViewModels.ReportTimelineEntryViewModel>
+@using SkyBook.Web.Helpers
+@* A report's timeline, newest first. Shared by the passenger page (SB-11) and the admin read-only page (SB-19). *@
+@if (Model.Count == 0)
+{
+    <p class="small text-muted mb-0">No events yet.</p>
+}
+else
+{
+    <ol class="report-timeline list-unstyled mb-0" id="report-timeline">
+        @foreach (var entry in Model)
+        {
+            <li class="report-timeline-item">
+                <span class="report-timeline-dot @TimelineDisplay.DotClass(entry)">
+                    <i class="bi @TimelineDisplay.Icon(entry)" aria-hidden="true"></i>
+                </span>
+                <div class="d-flex flex-wrap justify-content-between gap-1">
+                    <span class="fw-semibold">@TimelineDisplay.Title(entry)</span>
+                    <span class="small text-muted">@entry.ChangedAtUtc.ToString("dd MMM yyyy HH:mm") UTC</span>
+                </div>
+                @if (!string.IsNullOrWhiteSpace(entry.Note))
+                {
+                    <div class="small text-break">@entry.Note</div>
+                }
+                <div class="small text-muted">@TimelineDisplay.Who(entry)</div>
+            </li>
+        }
+    </ol>
+}
