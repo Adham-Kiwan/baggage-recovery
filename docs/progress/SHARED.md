@@ -38,6 +38,12 @@ Edited only through `shared/*` branches merged by PR. See `docs/progress/README.
     no lazy loading), and MARS disables savepoints in explicit transactions. Already removed from SkyBook's
     `appsettings.Development.json` and tested. BagTrace's line is Hassan's call (BagTrace may still need it).
 
+- [x] **SH-19** SkyBook hand-over guide for BagTrace + RabbitMQ test scripts
+  - Accept: one document that lets Hassan integrate and test BagTrace against SkyBook alone: what SkyBook sends and expects, how it reacts to each
+    BagTrace message (ignore rules), the IC-1…IC-4 sequences, and scripts to publish / peek / replay the DLQ.
+  - Notes: done 2026-11-22 by Adham. `docs/skybook-integration-guide.md` (linked from the README) + `tools/rabbit/{publish,peek,move_dlq}.py`
+    (tested against SkyBook: publish, duplicate, unrouted key, DLQ replay keeps type/message_id). Section 8 explains the 19 messages in `bagtrace.inbox.dlq`.
+
 ## M3–M5 · Integration checkpoints (run together, full Docker stack)
 - [ ] **IC-1** Lost report flow · deps: SB-06, SB-09, SB-11, SB-12, SB-13, BT-06, BT-07, BT-08, BT-09
   - Accept: a bag checked in on SkyBook appears in the BagTrace manifest; a lost report pops live on the BagTrace dashboard;
