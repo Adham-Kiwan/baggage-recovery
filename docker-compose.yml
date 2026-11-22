@@ -46,14 +46,17 @@ services:
       dockerfile: src/SkyBook/SkyBook.Web/Dockerfile
     environment:
       ASPNETCORE_ENVIRONMENT: Development
-      ConnectionStrings__DefaultConnection: "Server=sqlserver,1433;Database=SkyBookDb;User Id=sa;Password=${SA_PASSWORD};TrustServerCertificate=True;MultipleActiveResultSets=true"
+      ConnectionStrings__DefaultConnection: "Server=sqlserver,1433;Database=SkyBookDb;User Id=sa;Password=${SA_PASSWORD};TrustServerCertificate=True"  # no MARS (SH-18)
       RabbitMq__HostName: rabbitmq
       RabbitMq__UserName: ${RABBITMQ_USER}
       RabbitMq__Password: ${RABBITMQ_PASSWORD}
       Seed__AdminEmail: ${SKYBOOK_ADMIN_EMAIL}
       Seed__AdminPassword: ${SKYBOOK_ADMIN_PASSWORD}
+      DataProtection__KeysPath: /keys  # SH-12: login-cookie keys live in the volume below, so logins survive rebuilds
     ports:
       - "5001:8080"
+    volumes:
+      - skybook-keys:/keys
     depends_on:
       sqlserver:
         condition: service_healthy
@@ -84,3 +87,4 @@ services:
 volumes:
   sqldata:
   rabbitdata:
+  skybook-keys:    # SH-12: SkyBook's ASP.NET Core data-protection keys (auth cookies, antiforgery tokens)

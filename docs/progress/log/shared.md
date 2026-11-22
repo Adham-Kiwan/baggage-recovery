@@ -1,5 +1,23 @@
 # Shared session log (newest first)
 
+## 2026-11-22 · SH-18 MARS off for skybook + SH-12 SkyBook data-protection keys · SH-18 done, SH-12 SkyBook part done
+- **Branch:** `shared/sh-12-sh-18-compose-keys` (by Adham, needs Hassan's review).
+- **Changed:** `docker-compose.yml` (skybook: no `MultipleActiveResultSets`, `DataProtection__KeysPath: /keys`, volume `skybook-keys`),
+  `src/SkyBook/SkyBook.Web/Program.cs` (`AddDataProtection().SetApplicationName("SkyBook")` + `PersistKeysToFileSystem` when the path is set),
+  `src/SkyBook/SkyBook.Web/Dockerfile` (`/keys` mount point), `SHARED.md` (SH-18 `[x]`, SH-12 `[~]`), `DECISIONS.md` (D-013).
+  Nothing in BagTrace or the bagtrace compose service changed.
+- **How to test:** `docker compose up --build -d skybook sqlserver rabbitmq` → log in at http://localhost:5001 → `docker compose up --build --force-recreate -d skybook`
+  → refresh: still logged in. `docker exec baggage-recovery-skybook-1 ls /keys` shows `key-….xml`. Consume any message (or book a flight) → no
+  "Savepoints are disabled because MARS is enabled" in `docker logs baggage-recovery-skybook-1`.
+- **Verified 2026-11-22:** scripted login → recreate → same cookie still opens `/LostBags` as the demo passenger; key file present; a consumed
+  `LostReportStatusChanged` logged no savepoint warning.
+- **Defense notes:**
+  - Data protection = the keys ASP.NET Core uses to encrypt/sign the auth cookie and antiforgery tokens; new keys make every existing cookie unreadable.
+  - Containers are disposable: anything that must outlive a rebuild goes in a volume (same reason as `sqldata` and `rabbitdata`).
+  - One key ring and application name per app: SkyBook and BagTrace must not be able to decrypt each other's cookies.
+  - MARS lets one connection read several result sets at once; SkyBook never does, and with MARS on, EF can't use savepoints in explicit transactions.
+- **Next / open issues:** Hassan: review this PR, then add the BagTrace part of SH-12 (snippet in SHARED.md) and decide on MARS for the bagtrace line.
+
 ## 2026-11-21 · SH-10 `LostBagReportCancelled` contract · done
 - **Changed:** `Contracts/Events/FromSkyBook/SkyBookEvents.cs` (new record), `docs/message-catalogue.md` (row 11),
   `docs/DECISIONS.md` (D-012), `SHARED.md` (SH-10 `[x]`).

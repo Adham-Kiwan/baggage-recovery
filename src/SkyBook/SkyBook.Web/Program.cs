@@ -11,6 +11,7 @@ using SkyBook.Web.Services;
 using SkyBook.Web.Services.Identity;
 using SkyBook.Web.Services.Payments;
 using SkyBook.Web.Services.Realtime;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -46,6 +47,14 @@ builder.Services.AddDefaultIdentity<ApplicationUser>(options =>
     .AddRoles<IdentityRole>()
     .AddEntityFrameworkStores<ApplicationDbContext>()
     .AddClaimsPrincipalFactory<AppClaimsPrincipalFactory>(); // puts FullName in the cookie (after AddRoles, which replaces the factory)
+
+// ---- Data protection (SH-12): the keys that encrypt the login cookie and antiforgery tokens ----
+// By default a container keeps them inside itself, so every rebuild invents new keys and logs everyone out.
+// When DataProtection:KeysPath is set (Docker: a named volume at /keys), the keys are saved there and survive rebuilds.
+// Not set (local dotnet run): ASP.NET Core's default per-user key ring is used, which already survives restarts.
+var dataProtection = builder.Services.AddDataProtection().SetApplicationName("SkyBook");
+if (builder.Configuration["DataProtection:KeysPath"] is { Length: > 0 } keysPath)
+    dataProtection.PersistKeysToFileSystem(new DirectoryInfo(keysPath));
 
 builder.Services.AddControllersWithViews();
 builder.Services.AddSignalR(); // PassengerHub: live report updates (SB-13)

@@ -61,3 +61,13 @@ BagTrace would keep searching for it. We add `LostBagReportCancelled { ReportId,
 (after payment the courier flow has started, so the passenger must contact support instead). BagTrace marks its LostCase
 `Cancelled` and should not send further status changes for it; if one crosses in flight, SkyBook ignores it (a cancelled
 report is final in SkyBook).
+
+## D-013 · Data-protection keys in a named Docker volume, one key ring per app (SH-12)
+ASP.NET Core encrypts the login cookie and antiforgery tokens with data-protection keys. Inside a container they were kept in the container's
+own file system, so every `docker compose up --build` created new keys and logged everyone out (and made open forms fail with 400). Each app now
+saves its keys to the folder named by `DataProtection:KeysPath`; compose points it at a named volume (`skybook-keys`, later `bagtrace-keys`), which
+survives rebuilds like `sqldata` does. Each app has its own key ring and `SetApplicationName`, because the apps must not be able to read each
+other's cookies. Local `dotnet run` leaves the setting empty and keeps the default per-user key ring. A file volume was chosen over storing keys in
+the database (extra package + migration) for simplicity; the keys are not encrypted at rest, which is fine for a local demo (production would
+protect them with a certificate or a key vault). `docker compose down -v` deletes the volume, so it also logs everyone out.
+
