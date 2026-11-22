@@ -24,7 +24,7 @@
                     <button type="submit" class="btn btn-primary btn-sm js-submit-once"><i class="bi bi-send me-1" aria-hidden="true"></i>Send answer</button>
                 </form>
             }
-            else if (latest.IsAnswered)
+            else if (latest.IsAnswered && !Model.IsFinal)
             {
                 <div class="alert alert-success small mb-0" role="status">
                     <i class="bi bi-check-circle me-1" aria-hidden="true"></i>
