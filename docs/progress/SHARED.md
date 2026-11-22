@@ -31,12 +31,13 @@ Edited only through `shared/*` branches merged by PR. See `docs/progress/README.
   - Notes: done 2026-11-21 (found while closing M2). Commits `log/shared.md`; each owner commits their own log file.
     If `git pull` says an untracked `docs/progress/log/*.md` would be overwritten, move your local copy aside, pull, then merge your entries back.
 
-- [ ] **SH-18** Drop `MultipleActiveResultSets=true` from the **skybook** service connection string in `docker-compose.yml` (requested by SB-23)
+- [x] **SH-18** Drop `MultipleActiveResultSets=true` from the **skybook** service connection string in `docker-compose.yml` (requested by SB-23)
   - Accept: the skybook container starts, `/health` is Healthy, a booking and a consumed message work, and EF no longer logs
     "Savepoints are disabled because Multiple Active Result Sets (MARS) is enabled".
   - Notes: added 2026-11-21 by SB-23. SkyBook never keeps two result sets open on one connection (all queries are buffered,
     no lazy loading), and MARS disables savepoints in explicit transactions. Already removed from SkyBook's
     `appsettings.Development.json` and tested. BagTrace's line is Hassan's call (BagTrace may still need it).
+  - Done 2026-11-22 (branch `shared/sh-12-sh-18-compose-keys`): skybook line changed; container consumed a message with no savepoint warning.
 
 - [x] **SH-19** SkyBook hand-over guide for BagTrace + RabbitMQ test scripts
   - Accept: one document that lets Hassan integrate and test BagTrace against SkyBook alone: what SkyBook sends and expects, how it reacts to each
@@ -56,7 +57,11 @@ Edited only through `shared/*` branches merged by PR. See `docs/progress/README.
   - Accept: a poison message lands in the DLQ (visible in the RabbitMQ UI and Diagnostics); a handler failure shows Retried ×3 then DeadLettered.
 
 ## M6 · Delivery
-- [ ] **SH-12** Persist data-protection keys in both apps (a shared volume or DB) so logins survive container rebuilds
+- [~] **SH-12** (2026-11-22) Persist data-protection keys in both apps (a shared volume or DB) so logins survive container rebuilds
+  - Notes: **SkyBook part done** (branch `shared/sh-12-sh-18-compose-keys`, D-013): `DataProtection:KeysPath` → `PersistKeysToFileSystem`, compose sets
+    `/keys` on the named volume `skybook-keys`; a login survived `docker compose up --build --force-recreate`. **BagTrace part left for Hassan** (his code):
+    in `Program.cs` add `builder.Services.AddDataProtection().SetApplicationName("BagTrace")` + `.PersistKeysToFileSystem(new DirectoryInfo(path))` when
+    `DataProtection:KeysPath` is set; in compose give `bagtrace` `DataProtection__KeysPath: /keys` and a `bagtrace-keys:/keys` volume. Then mark `[x]`.
 - [ ] **SH-13** Architecture diagram (`docs/architecture.png` or mermaid in README)
 - [ ] **SH-14** Final documentation: features list, screenshots of both apps, setup steps, updated message catalogue
 - [ ] **SH-15** Demo script (3–5 min) rehearsed: full round trip + offline app + DLQ, and each student can explain both apps
