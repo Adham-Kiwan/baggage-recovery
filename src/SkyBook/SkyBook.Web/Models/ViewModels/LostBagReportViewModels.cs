@@ -115,8 +115,53 @@ public class LostBagReportDetailsViewModel : LostBagReportSummaryViewModel
     public bool CanEdit { get; init; }
     public bool CanCancel { get; init; }
 
+    /// <summary>Closed/Rejected/Cancelled: the page is read-only (no edit, cancel, answer or pay).</summary>
+    public bool IsFinal { get; init; }
+
     /// <summary>The (empty) cancel form shown on the page.</summary>
     public CancelLostBagReportViewModel Cancel { get; set; } = new();
+
+    // ---- SB-14: verification ----
+
+    /// <summary>All ownership questions, newest first.</summary>
+    public List<VerificationViewModel> Verifications { get; init; } = [];
+
+    /// <summary>The question the passenger can answer now (null = nothing to answer).</summary>
+    public VerificationViewModel? CurrentQuestion => Verifications.FirstOrDefault(v => v.IsAnswerable);
+
+    /// <summary>The answer form (keeps the posted text + errors when the server rejects it).</summary>
+    public AnswerVerificationViewModel AnswerForm { get; set; } = new();
+
+    // ---- SB-15: delivery quote / pickup ----
+
+    /// <summary>Destination airport of the flight (where a bag ready for pickup waits).</summary>
+    public string DestinationAirport { get; init; } = "";
+
+    /// <summary>The latest quote, if any (with whether/why it can't be paid).</summary>
+    public QuoteViewModel? LatestQuote { get; init; }
+
+    /// <summary>"Pay for home delivery" form (address + phone).</summary>
+    public DeliveryFormViewModel DeliveryForm { get; set; } = new();
+
+    /// <summary>Delivery has been paid (SkyBook's own fact; then the payment summary replaces the quote).</summary>
+    public bool IsPaid { get; init; }
+
+    /// <summary>SB-16: the successful payment (null until paid).</summary>
+    public PaymentSummaryViewModel? Payment { get; init; }
+
+    // ---- SB-17: delivery progress + final resolution ----
+
+    /// <summary>The newest courier update (by BagTrace time), or null.</summary>
+    public DeliveryUpdateViewModel? LatestDelivery { get; init; }
+
+    public BaggageRecovery.Contracts.ReportResolution? Resolution { get; init; }
+    public string? ResolutionNote { get; init; }
+    public DateTime? ClosedAtUtc { get; init; }
+
+    public bool ShowPickupInstructions => Status == BaggageRecovery.Contracts.LostReportStatus.ReadyForPickup;
+
+    /// <summary>Show the quote card: there is a quote, it isn't paid, the bag isn't waiting for pickup, the report is open.</summary>
+    public bool ShowQuote => LatestQuote is not null && !IsPaid && !ShowPickupInstructions && !IsFinal;
 }
 
 /// <summary>Cancel form (SB-10). Publishes LostBagReportCancelled. Allowed while the status is before Paid.</summary>

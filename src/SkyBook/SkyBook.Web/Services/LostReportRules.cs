@@ -37,6 +37,9 @@ public static class LostReportRules
     };
 
     public static bool IsOpen(LostReportStatus status) => !FinalStatuses.Contains(status);
+
+    /// <summary>Statuses that mean "not paid yet". Once SkyBook recorded a payment, BagTrace can't move the report back to one.</summary>
+    public static bool IsBeforePayment(LostReportStatus status) => CancellableStatuses.Contains(status);
     public static bool CanEdit(LostReportStatus status) => EditableStatuses.Contains(status);
     public static bool CanCancel(LostReportStatus status) => CancellableStatuses.Contains(status);
 
@@ -48,6 +51,65 @@ public static class LostReportRules
         if (booking.Flight!.DepartureUtc > nowUtc)
             return "You can report a bag lost once its flight has departed (until then it is still at check-in).";
         if (hasOpenReport) return $"Bag {bag.TagNumber} already has an open report. You can follow or edit it on the Lost Bags page.";
+        return null;
+    }
+
+    /// <summary>SB-14: questions can be answered while the report is open (a closed report is read-only).</summary>
+    public static bool CanAnswer(LostReportStatus status) => IsOpen(status);
+
+    /// <summary>
+    /// SB-14: the one question the passenger may answer now: the NEWEST question (by BagTrace's time, so a late older
+    /// message never wins), and only while it is unanswered. Older unanswered questions were replaced by a newer round.
+    /// </summary>
+    public static VerificationRequest? AnswerableQuestion(LostReportStatus status, IEnumerable<VerificationRequest> questions)
+    {
+        if (!CanAnswer(status)) return null;
+        var newest = questions.OrderByDescending(v => v.AskedAtUtc).ThenByDescending(v => v.Id).FirstOrDefault();
+        return newest is { IsAnswered: false } ? newest : null;
+    }
+
+    public static string? WhyCannotAnswer(LostReportStatus status, VerificationRequest question, IEnumerable<VerificationRequest> all)
+    {
+        if (!CanAnswer(status)) return "This report is closed and can no longer be changed.";
+        if (question.IsAnswered) return "You have already answered this question.";
+        return AnswerableQuestion(status, all)?.Id == question.Id
+            ? null
+            : "This question was replaced by a newer one from the baggage team. Please answer the latest question.";
+    }
+
+    // ---- SB-15 / SB-16: delivery payment ----
+
+    /// <summary>Delivery can be paid once staff verified the bag (whether or not BagTrace has sent AwaitingPayment yet).</summary>
+    public static readonly IReadOnlySet<LostReportStatus> PayableStatuses = new HashSet<LostReportStatus>
+    {
+        LostReportStatus.Verified,
+        LostReportStatus.AwaitingPayment
+    };
+
+    /// <summary>Statuses that mean "delivery was paid": SkyBook never lets a paid report go back before Paid.</summary>
+    public static readonly IReadOnlySet<LostReportStatus> PaidStatuses = new HashSet<LostReportStatus>
+    {
+        LostReportStatus.Paid,
+        LostReportStatus.OutForDelivery,
+        LostReportStatus.Delivered
+    };
+
+    /// <summary>The newest quote by BagTrace's time (a late, older quote never replaces a newer one).</summary>
+    public static DeliveryQuote? LatestQuote(IEnumerable<DeliveryQuote> quotes) =>
+        quotes.OrderByDescending(q => q.IssuedAtUtc).ThenByDescending(q => q.Id).FirstOrDefault();
+
+    /// <summary>Null when this quote can be paid now, otherwise the reason (shown to the passenger).</summary>
+    public static string? WhyCannotPay(LostReportStatus status, bool alreadyPaid, DeliveryQuote quote,
+        IEnumerable<DeliveryQuote> allQuotes, DateTime nowUtc)
+    {
+        if (!IsOpen(status)) return "This report is closed and can no longer be changed.";
+        if (alreadyPaid || PaidStatuses.Contains(status)) return "Delivery for this report has already been paid.";
+        if (status == LostReportStatus.ReadyForPickup)
+            return "Your bag is ready for pickup at the airport, so home delivery isn't available.";
+        if (!PayableStatuses.Contains(status)) return "Delivery can be paid once the baggage team has verified your bag.";
+        if (LatestQuote(allQuotes)?.Id != quote.Id) return "This quote was replaced by a newer one. Please use the latest quote.";
+        if (quote.IsExpired(nowUtc))
+            return $"This quote expired on {quote.ExpiresAtUtc:dd MMM yyyy HH:mm} UTC. The baggage team will send you a new one.";
         return null;
     }
 

@@ -11,7 +11,7 @@ public class ReportStatusHistoryConfiguration : IEntityTypeConfiguration<ReportS
         e.ToTable("ReportStatusHistory");
         e.Property(h => h.Status).HasConversion<string>().HasMaxLength(32);
         e.Property(h => h.Source).HasConversion<string>().HasMaxLength(16);
-        e.Property(h => h.Kind).HasConversion<string>().HasMaxLength(16);
+        e.Property(h => h.Kind).HasConversion<string>().HasMaxLength(32); // widened in M4 for the new kinds
         e.Property(h => h.Note).HasMaxLength(1000);
         e.Property(h => h.ChangedBy).HasMaxLength(100);
         e.Property(h => h.ChangedAtUtc).HasConversion<UtcDateTimeConverter>();

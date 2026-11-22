@@ -1,5 +1,140 @@
 # SkyBook session log (newest first)
 
+## 2026-11-22 · M4 Verification, payment, delivery (SB-14 … SB-18, SB-24, SB-23) · done
+- **Branch:** `feature/skybook-m4` (one commit per task, then test fixes).
+- **Changed:**
+  - Entities + migrations: `VerificationRequest` (`AddVerificationRequests`, also widens `HistoryEntryKind` to 32), `DeliveryQuote` (`AddDeliveryQuotes`),
+    `PaymentTransaction` + `LostBagReport.PaidAtUtc/DeliveryAddress` (`AddPaymentTransactions`), `DeliveryUpdate` + `Resolution/ResolutionNote/ClosedAtUtc`
+    (`AddDeliveryUpdatesAndResolution`), `Notification` (`AddNotifications`). New timeline kinds: VerificationRequested/Answered, QuoteIssued, DeliveryUpdate.
+  - Services: `VerificationService`, `DeliveryService`, `Payments/{PaymentService,FakePayGateway,CardNumber}`, `NotificationService`; `LostReportRules` gained
+    answer/pay rules (`AnswerableQuestion`, `LatestQuote`, `WhyCannotPay`, `PaidStatuses`, `IsBeforePayment`); `StatusChangeResult` → `ReportMessageResult`
+    (used by all 5 BagTrace handlers); `Helpers/{TextClean,Money,TimelineDisplay,DeliveryDisplay}`.
+  - Repositories: `LostBagReportRepository` (report + its children, split query), `PaymentRepository`, `NotificationRepository`.
+  - Messaging: handlers `VerificationRequested`, `DeliveryQuoteIssued`, `DeliveryStatusChanged`, `LostReportClosed` (+ shared `ReportMessageLog`);
+    publishes `VerificationAnswered`, `DeliveryPaymentCompleted`.
+  - Real-time: one push event `reportUpdated` (`PassengerAlert` → stored notification + push after commit); `passenger-live.js` now re-fetches the
+    report fragment (`LostBags/Live/{id}`), the notifications list and the bell count after each push / reconnect, keeping typed input.
+  - UI: `LostBags/{_ReportLive,_ReportVerification,_ReportDelivery}`, `FakePayController` + `Views/FakePay/{Checkout,Result}` + `_FakePayLayout`,
+    `NotificationsController` + views, `NotificationBell` view component, `Validation/CardValidationAttributes.cs` + client adapters, `site.js` (submit once).
+  - Config: `MultipleActiveResultSets` removed from `appsettings.Development.json` (SB-23); **SH-18** added to `SHARED.md` for the compose line.
+- **How to test** (BagTrace stopped; publish to exchange `bagtrace.events` with properties `type`=class name, `message_id`=new GUID, JSON body):
+  1. `docker compose up -d sqlserver rabbitmq` → `dotnet run --project src/SkyBook/SkyBook.Web`; log in as `passenger@skybook.local`; report SB100001 or SB100002 lost; keep its page open.
+  2. `lostreport.status.changed` Received/Searching/PotentialMatch → `lostreport.verification.requested` `{"reportId":…,"verificationId":"<guid>","question":"…"}`
+     → answer on the page → `VerificationAnswered` in `bagtrace.inbox`.
+  3. Status Verified → `delivery.quote.issued` `{"reportId":…,"quoteId":"<guid>","amount":25.00,"currency":"EUR","estimatedDeliveryUtc":"…Z","expiresAtUtc":"…Z"}`
+     → enter address → FakePay: `4000 0000 0000 0002` (declined, "Try another card") then `4242 4242 4242 4242` (any future MM/YY, any 3-digit CVC)
+     → Paid + `DeliveryPaymentCompleted` in `bagtrace.inbox`.
+  4. Status OutForDelivery + `delivery.status.changed` `{"reportId":…,"deliveryId":"<guid>","status":"Dispatched","courierName":"…"}` → Delivered
+     → `lostreport.closed` `{"reportId":…,"resolution":"Delivered"}` → read-only. Bell counts up live; Notifications page: open / mark read / mark all.
+
+### Verification (milestone test, 2026-11-21/22; local run, then the rebuilt Docker container; BagTrace stopped)
+| Task | Criterion | How verified | Result |
+|---|---|---|---|
+| SB-14 | Question shows live | `VerificationRequested` published with the page open (no-reload marker kept) → question card + toast + timeline row | ✅ |
+| SB-14 | Answer once, validated, published | Empty answer → client error, no POST; 1-char POST → "between 2 and 500"; real answer → "Answer sent"; `VerificationAnswered` (ReportId, VerificationId, Answer) read from `bagtrace.inbox` | ✅ |
+| SB-14 | Answering twice / an old question refused | Re-POST round 1 → "You have already answered this question."; POST a late, older question → "replaced by a newer one" (both visible after a fix) | ✅ |
+| SB-14 | Several rounds | Rejected answer → Searching → new VerificationId shown; out-of-order older question stored but not answerable | ✅ |
+| SB-15 | Quote with amount/ETA/expiry + address form | Quote card live; address/phone invalid → client errors and server errors (`between 10 and 300`, `between 6 and 20`) | ✅ |
+| SB-15 | Only the latest unexpired quote payable | Already-expired quote → reason shown, no form; direct POST → refused | ✅ |
+| SB-15 | Pickup instead of quote | Verified → ReadyForPickup → pickup card (LHR desk, ID + tag); Closed(PickedUp) | ✅ |
+| SB-16 | Hosted checkout, amount from the quote | Extra `DeliveryForm.Amount=1.00` posted → checkout still 25.00 EUR | ✅ |
+| SB-16 | Test cards + Luhn/expiry/CVC (client + server) | Bad Luhn / 01/20 / 2-digit CVC → 3 client errors; same POSTed → 3 server errors, number + CVC blanked in the response; 0002 → "declined", retry creates a new `FP_` tx; 4242 → success | ✅ |
+| SB-16 | No card data stored or logged | DB search (outbox, history, payments) and app + container logs for the test numbers → 0 hits; table has only `CardLast4`/`CardBrand` | ✅ |
+| SB-16 | Idempotent | Resubmitting a Failed tx → stays Failed ("not processed again"); 3 parallel success POSTs → 1 Succeeded, 1 Paid history row, 1 `DeliveryPaymentCompleted`, 2 "lost a race" warnings | ✅ |
+| SB-16 | Quote expires during checkout | 40 s quote, card submitted after 45 s → "This quote expired…", tx Failed, no retry offered | ✅ |
+| SB-16 | Paid in one save + message | Report Paid + `PaidAtUtc` + history + outbox row; payload (QuoteId, `FP_…`, 25.00 EUR, address, phone) read from `bagtrace.inbox` | ✅ |
+| SB-16 | Paid stays paid | Late `AwaitingPayment` / `Searching` after payment → ignored with a warning, no notification | ✅ |
+| SB-17 | Delivery progress on the timeline, live | Dispatched (courier, note) and Delivered → delivery card + timeline + toast | ✅ |
+| SB-17 | Closed → resolution, read-only | `LostReportClosed(Delivered)` → resolution card, 0 forms on the page; second close → "already recorded"; late question/status → ignored | ✅ |
+| SB-18 | Notification per applied message, bell live | Bell counted 1→33 live; notifications page list updated live; ignored messages created none | ✅ |
+| SB-18 | Mark read / open / mark all | 33→32 (mark read), open → report + 31, mark all → "Marked 31…", badge hidden | ✅ |
+| SB-18 | Only my notifications | Second passenger: bell 0, empty page; `MarkRead/32` → 404; push for Lina's report → 0 toasts (log: pushed to Lina's id only) | ✅ |
+| SB-24 | Edit/Cancel reappear live | Verified (Edit gone) → Searching → Edit + Cancel back without reload; typed answer survived a push | ✅ |
+| SB-23 | MARS not needed | Whole test without MARS: no "open DataReader" errors | ✅ |
+| All | Handler robustness | Unknown ReportId → "unknown report", Consumed; duplicate `message_id` → Duplicate (1 history row); bad JSON → `skybook.inbox.dlq`; quote amount 0 → "invalid payload" | ✅ |
+| All | Ownership | Second passenger: Details/Live/Edit, FakePay Checkout/Result/Retry, Answer, PayDelivery, card POST → all 404 | ✅ |
+| All | 375px | Report (open + closed), FakePay checkout/result, notifications, lost bags: `scrollWidth == 375`; phone menu bell (after fix) | ✅ |
+| All | Docker | `docker compose up --build -d skybook sqlserver rabbitmq` → `/health` Healthy, login, report page, bell 2→3 + toast + timeline live | ✅ |
+
+**Not verified (and why):**
+- **Real BagTrace publishers / IC-2 and IC-3**: BT-11…BT-14 don't exist yet; all BagTrace messages were published by hand through the RabbitMQ management HTTP API.
+- `skybook.inbox.dlq` holds 2 poison messages from the invalid-JSON tests (M3 + M4), safe to purge.
+- **BagTrace's queue:** on 2026-11-22 the whole compose stack restarted by itself (Docker restart), including the old BagTrace image, which has only a Ping handler.
+  It dead-lettered the **19 SkyBook messages waiting in `bagtrace.inbox`** (M3 + M4 tests) into `bagtrace.inbox.dlq`. I stopped the BagTrace container. Nothing is lost:
+  Hassan can move them back (RabbitMQ UI → `bagtrace.inbox.dlq` → Move messages) once BT-07…BT-14 handle them, or reset with `docker compose down -v`.
+- A throwaway passenger `m4-owner-test@skybook.test` was registered for the ownership test (random password, not recorded; delete or ignore it).
+
+**Bugs found and fixed during the test:** (1) a rule refusal on answer/pay (already answered, quote expired…) wasn't visible because the form it belonged to
+was hidden → now a page message (PRG); (2) question/quote cards were below the details card (far down on a phone) → moved to the top; (3) a closed report
+logged "already paid" instead of "already Closed" → checks reordered; (4) the bell badge floated at the far right in the phone menu → positioned on the icon;
+(5) a closed report still said "Answer sent, the team will review it" → hidden on final reports.
+
+### Decisions (the open questions of M4)
+- **Who moves the status:** only `LostReportStatusChanged`, plus SkyBook's own `Paid` (payment is SkyBook's fact) and `LostReportClosed` → Closed. Questions,
+  quotes and delivery updates only add data. So BagTrace and SkyBook always show the same status (needed for IC-3), and the M3 stale rule stays one rule.
+  The question form is driven by "is there an unanswered newest question", the pay form by `WhyCannotPay`, not by the status alone.
+- **"Latest" = newest BagTrace `OccurredAtUtc`** (capped to now) for questions, quotes and delivery updates: a late older message is stored but never wins.
+- **Paid stays paid:** after `PaidAtUtc` is set, a status from before Paid is ignored (NotAllowed).
+- **Payable statuses:** Verified or AwaitingPayment (works even if BagTrace sends the quote before AwaitingPayment). A quote without `ExpiresAtUtc` is valid until replaced.
+- **Quote sanity:** amount > 0, ≤ 1000, 2 decimals, 3-letter currency (uppercased); otherwise ignored (no retry could fix it).
+- **Delivery updates on a Closed report are still recorded** (they can arrive after the close via a retry), never on Cancelled/Rejected.
+- **Closing has no stale check** (it's the last word) and moves `LastBagTraceStatusAtUtc` forward.
+- **Answer:** 2–500 chars, only while the report is open. **Address:** 10–300 chars; phone same rule as the report.
+- **Retry after decline** creates a NEW transaction (a Failed one is final); pressing Pay twice reuses the open Pending one.
+- **Rule refusals redirect** to the report with a message; field errors re-render the form (server-side validation messages next to the field).
+- **SB-23:** MARS removed (nothing reads two result sets at once; it disabled savepoints). Compose change is SH-18 (shared file).
+
+### Defense notes
+- **SB-14 (verification)**
+  - Each question is its own row keyed by BagTrace's VerificationId (unique index), so several rounds are kept and a re-sent question is stored once.
+  - "Answerable" = newest question by BagTrace's time AND unanswered AND report open (`LostReportRules.AnswerableQuestion`); the page and the service use the same rule, and the service re-checks on POST.
+  - Answer + timeline row + `VerificationAnswered` outbox row = one SaveChanges (transactional outbox); touching the report bumps its RowVersion, so two tabs can't both answer.
+- **SB-15 (quote)**
+  - The quote is validated when it arrives (amount, currency) so a bad price never reaches the payment page; an invalid one is logged and acked, not retried.
+  - Payable only for the latest quote, unexpired, in Verified/AwaitingPayment, not already paid; one function (`WhyCannotPay`) gives the reason everywhere.
+- **SB-16 (FakePay, the one to know well)**
+  - Flow: the report page posts only the address → SkyBook creates a **Pending `PaymentTransaction` with the amount copied from the quote** → redirect to the
+    FakePay-branded checkout → card POST → result page (Post/Redirect/Get) → back to the report. The browser never sends a price, so it can't change it.
+  - **Card data is never stored:** the number and CVC live only in the request, are passed to `FakePayGateway.Charge` and dropped; we keep last 4 + brand.
+    They're not logged, and on a validation error they're blanked before the page is re-rendered. Why: storing card data would put us under PCI-DSS; real
+    gateways tokenize so the merchant never holds it.
+  - **Idempotency in 3 layers:** (1) only a Pending transaction is ever charged (refresh/double click → shows the existing result); (2) RowVersion on the
+    transaction and the report: two simultaneous submits → the second SaveChanges fails, nothing saved; (3) filtered unique index "one Succeeded payment per
+    report" in the DB. Tested: 3 parallel submits → 1 payment, 1 message. In a real gateway our `FP_` id would be the idempotency key sent to the provider.
+  - On success, transaction Succeeded + report Paid + history + `DeliveryPaymentCompleted` are **one SaveChanges**; a decline saves a Failed transaction and "Try another card" starts a new one.
+- **SB-17 (delivery + close)**
+  - Delivery updates are a list; the current one is the newest by BagTrace time, so order of arrival doesn't matter.
+  - `LostReportClosed` sets Closed + resolution; Closed is a final status, so every rule (edit, cancel, answer, pay) now says no and the page shows no forms.
+- **SB-18 + live updates (how a change reaches the browser only after commit)**
+  - Handler runs inside the inbox consumer's transaction → service changes data → `NotificationService.Notify` adds the Notification row (same transaction)
+    and queues the push in the scoped `AfterCommitInterceptor` → library saves + commits → interceptor sends `reportUpdated` to group `user:{id}` → the browser
+    re-fetches the bell count and the page fragment from the server. On rollback the queued push is dropped, so the browser never sees uncommitted data.
+  - The bell number comes from a DB query, not from the push, so it can't drift; after a reconnect the page catches up the same way.
+- **Handlers robust to out-of-order / bad messages**
+  - Duplicates: the library's inbox (MessageId) acks without re-running. Same question/quote under a new MessageId: unique VerificationId/QuoteId check.
+  - Unknown report, final report, stale, "would go back before Paid", invalid payload → `ReportMessageResult` outcome, logged as "Ignored …", **acked** (a retry
+    can't fix them). Only real failures (DB down, concurrency) throw → retry → DLQ.
+  - Stale rule: only BagTrace timestamps are compared with each other; future timestamps are capped to now.
+- **SB-24**
+  - The page doesn't decide anything itself: after a push it asks the server for the HTML fragment, so the same Razor + rules render a live update and a reload.
+    Typed text is kept by re-filling forms whose action + hidden ids didn't change.
+- **SB-23**
+  - MARS lets one connection read several result sets at once; we never do (everything is `ToListAsync`, no lazy loading), and MARS disables savepoints in explicit transactions.
+
+### Next / open issues
+- **For Hassan (IC-2 / IC-3), what BT-11…BT-14 must send** (to `bagtrace.events`, `type` = class name, unique `MessageId`, `OccurredAtUtc` from BagTrace's clock):
+  - Verification: `VerificationRequested { ReportId, VerificationId (new per round), Question ≤ 500 }` + preferably `LostReportStatusChanged(AwaitingVerification)`.
+    SkyBook replies `VerificationAnswered { ReportId, VerificationId, Answer }`. Then `Verified`, or e.g. `Searching` to reject (and a new VerificationId later).
+  - Payment: `LostReportStatusChanged(Verified)` → `DeliveryQuoteIssued { ReportId, QuoteId, Amount (0 < x ≤ 1000, 2 decimals), Currency (3 letters),
+    EstimatedDeliveryUtc, ExpiresAtUtc? }` → `AwaitingPayment`. SkyBook replies `DeliveryPaymentCompleted { ReportId, QuoteId, TransactionId "FP_…", Amount, Currency, DeliveryAddress, ContactPhone }`
+    and shows Paid itself. A new quote (new QuoteId) replaces an expired one.
+  - Delivery: `OutForDelivery` + `DeliveryStatusChanged { ReportId, DeliveryId, Status Scheduled|Dispatched|Delivered|Failed, CourierName?, Note? }` → `Delivered`
+    → `LostReportClosed { ReportId, Resolution Delivered|PickedUp|Unrecoverable, Note? }`. Pickup: `Verified → ReadyForPickup → LostReportClosed(PickedUp)`.
+  - Don't send a status from before Paid after the payment (ignored), or anything after Cancelled (ignored).
+- Merge order: this PR is SkyBook-only; **SH-18** (compose MARS line) needs a `shared/*` PR reviewed by Hassan.
+- 19 messages in `bagtrace.inbox.dlq` (see above) — tell Hassan.
+- Next SkyBook tasks: SB-19 (admin overview), SB-20, SB-21 (M5).
+
 ## 2026-11-21 · M3 Lost-bag workflow (SB-08 … SB-13, + SH-10) · done
 - **Branch:** `feature/skybook-m3` (SH-10 is also on its own `shared/sh-10-lostbagreportcancelled` branch / PR #3, merged into this one).
 - **Changed:**

@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex" />
+    <title>@ViewData["Title"] - FakePay</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+@* SB-16: FakePay has its own look (no SkyBook navbar), like a payment provider's hosted checkout page. *@
+<body class="fakepay d-flex flex-column min-vh-100">
+    <div class="fakepay-testmode text-center small py-1">
+        <i class="bi bi-cone-striped me-1" aria-hidden="true"></i>TEST MODE · no real money is moved · use the test cards below
+    </div>
+    <header class="py-3">
+        <div class="container fakepay-container d-flex align-items-center justify-content-between">
+            <span class="fakepay-logo"><i class="bi bi-shield-lock-fill me-1" aria-hidden="true"></i>FakePay</span>
+            <span class="small text-muted"><i class="bi bi-lock-fill me-1" aria-hidden="true"></i>Secure checkout</span>
+        </div>
+    </header>
+    <main class="container fakepay-container flex-grow-1 pb-4">
+        @if (TempData["Error"] is string error)
+        {
+            <div class="alert alert-danger" role="alert">@error</div>
+        }
+        @RenderBody()
+    </main>
+    <footer class="py-3 small text-muted text-center">FakePay is a demo gateway for the SkyBook course project. Card numbers are never stored.</footer>
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

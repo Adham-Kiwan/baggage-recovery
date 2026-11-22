@@ -4,6 +4,7 @@ using BaggageRecovery.Contracts.Events.FromSkyBook;
 using BaggageRecovery.Messaging;
 using Microsoft.EntityFrameworkCore;
 using SkyBook.Web.Data;
+using SkyBook.Web.Helpers;
 using SkyBook.Web.Models.Entities;
 using SkyBook.Web.Models.ViewModels;
 using SkyBook.Web.Repositories;
@@ -77,8 +78,75 @@ public class LostBagReportService(
                 }).ToList(),
             CanEdit = LostReportRules.CanEdit(r.Status),
             CanCancel = LostReportRules.CanCancel(r.Status),
-            Cancel = new CancelLostBagReportViewModel { ReportId = r.Id }
+            IsFinal = !LostReportRules.IsOpen(r.Status),
+            Cancel = new CancelLostBagReportViewModel { ReportId = r.Id },
+            Verifications = BuildVerifications(r),
+            AnswerForm = new AnswerVerificationViewModel
+            {
+                ReportId = r.Id,
+                VerificationId = LostReportRules.AnswerableQuestion(r.Status, r.Verifications)?.VerificationId ?? Guid.Empty
+            },
+            DestinationAirport = flight.Destination,
+            LatestDelivery = r.DeliveryUpdates
+                .OrderByDescending(d => d.OccurredAtUtc).ThenByDescending(d => d.Id)
+                .Select(d => new DeliveryUpdateViewModel { Status = d.Status, CourierName = d.CourierName, Note = d.Note, OccurredAtUtc = d.OccurredAtUtc })
+                .FirstOrDefault(),
+            Resolution = r.Resolution,
+            ResolutionNote = r.ResolutionNote,
+            ClosedAtUtc = r.ClosedAtUtc,
+            IsPaid = IsPaid(r),
+            LatestQuote = BuildLatestQuote(r),
+            Payment = r.Payments.Where(p => p.Status == PaymentStatus.Succeeded).Select(p => new PaymentSummaryViewModel
+            {
+                TransactionId = p.TransactionId,
+                Amount = p.Amount,
+                Currency = p.Currency,
+                CardBrand = p.CardBrand,
+                CardLast4 = p.CardLast4,
+                PaidAtUtc = p.CompletedAtUtc,
+                DeliveryAddress = p.DeliveryAddress
+            }).FirstOrDefault(),
+            DeliveryForm = new DeliveryFormViewModel
+            {
+                ReportId = r.Id,
+                QuoteId = LostReportRules.LatestQuote(r.Quotes)?.QuoteId ?? Guid.Empty,
+                ContactPhone = r.ContactPhone
+            }
         };
+    }
+
+    private static bool IsPaid(LostBagReport r) => r.PaidAtUtc is not null || LostReportRules.PaidStatuses.Contains(r.Status);
+
+    private static QuoteViewModel? BuildLatestQuote(LostBagReport r)
+    {
+        var q = LostReportRules.LatestQuote(r.Quotes);
+        if (q is null) return null;
+        return new QuoteViewModel
+        {
+            QuoteId = q.QuoteId,
+            Amount = q.Amount,
+            Currency = q.Currency,
+            EstimatedDeliveryUtc = q.EstimatedDeliveryUtc,
+            ExpiresAtUtc = q.ExpiresAtUtc,
+            IssuedAtUtc = q.IssuedAtUtc,
+            BlockedReason = LostReportRules.WhyCannotPay(r.Status, IsPaid(r), q, r.Quotes, DateTime.UtcNow)
+        };
+    }
+
+    private static List<VerificationViewModel> BuildVerifications(LostBagReport r)
+    {
+        var answerable = LostReportRules.AnswerableQuestion(r.Status, r.Verifications);
+        return r.Verifications
+            .OrderByDescending(v => v.AskedAtUtc).ThenByDescending(v => v.Id)
+            .Select(v => new VerificationViewModel
+            {
+                VerificationId = v.VerificationId,
+                Question = v.Question,
+                AskedAtUtc = v.AskedAtUtc,
+                Answer = v.Answer,
+                AnsweredAtUtc = v.AnsweredAtUtc,
+                IsAnswerable = v == answerable
+            }).ToList();
     }
 
     // ------------------------------------------------------------------ SB-09: report a lost bag
@@ -325,25 +393,32 @@ public class LostBagReportService(
 
     // ------------------------------------------------------------------ SB-12: status change from BagTrace
 
-    public async Task<StatusChangeResult> ApplyStatusChangeAsync(LostReportStatusChanged message, CancellationToken ct = default)
+    public async Task<ReportMessageResult> ApplyStatusChangeAsync(LostReportStatusChanged message, CancellationToken ct = default)
     {
         // 1. Unknown id: nothing to update. Throwing would retry 3x and dead-letter a message that can never succeed.
         var report = await reports.GetByIdAsync(message.ReportId, ct);
-        if (report is null) return new StatusChangeResult(StatusChangeOutcome.UnknownReport);
+        if (report is null) return ReportMessageResult.Unknown();
 
         // 2. Submitted is SkyBook's own initial state; BagTrace can't move a report back to it.
         if (message.NewStatus == LostReportStatus.Submitted)
-            return new StatusChangeResult(StatusChangeOutcome.NotAllowed, report.UserId, report.Status);
+            return new ReportMessageResult(ReportMessageOutcome.NotAllowed, report.UserId, report.Status,
+                Detail: "Submitted is SkyBook's own initial status");
 
         // 3. Final states are final (e.g. the passenger cancelled while this message was in flight).
         if (LostReportRules.FinalStatuses.Contains(report.Status))
-            return new StatusChangeResult(StatusChangeOutcome.ReportIsFinal, report.UserId, report.Status);
+            return new ReportMessageResult(ReportMessageOutcome.ReportIsFinal, report.UserId, report.Status);
 
-        // 4. Out of order: RabbitMQ only orders messages within one queue, and a retried message comes back ~10 s later,
+        // 4. Paid stays paid: the payment is SkyBook's own fact. A delayed BagTrace message (e.g. AwaitingPayment coming
+        //    back from the retry queue after the passenger paid) must not reopen "pay" or "edit".
+        if (report.PaidAtUtc is not null && LostReportRules.IsBeforePayment(message.NewStatus))
+            return new ReportMessageResult(ReportMessageOutcome.NotAllowed, report.UserId, report.Status,
+                Detail: $"the passenger already paid for delivery, {message.NewStatus} would go back before Paid");
+
+        // 5. Out of order: RabbitMQ only orders messages within one queue, and a retried message comes back ~10 s later,
         //    so an older change can arrive after a newer one. We compare BagTrace's OccurredAtUtc with the last one we
         //    applied (both stamped by BagTrace's clock) and drop older ones. Equal timestamps are accepted.
         if (report.LastBagTraceStatusAtUtc is { } last && message.OccurredAtUtc < last)
-            return new StatusChangeResult(StatusChangeOutcome.Stale, report.UserId, report.Status);
+            return new ReportMessageResult(ReportMessageOutcome.Stale, report.UserId, report.Status);
 
         var now = DateTime.UtcNow;
         // A timestamp from the future (bad clock / hand-typed test) would make every later message look stale; cap it.
@@ -364,7 +439,51 @@ public class LostBagReportService(
             MessageId = message.MessageId
         });
 
-        return new StatusChangeResult(StatusChangeOutcome.Applied, report.UserId, previous, report.CheckedBag?.TagNumber, occurredAt);
+        return new ReportMessageResult(ReportMessageOutcome.Applied, report.UserId, previous, report.CheckedBag?.TagNumber, occurredAt,
+            report.Status);
+    }
+
+    // ------------------------------------------------------------------ SB-17: case closed by BagTrace
+
+    public async Task<ReportMessageResult> ApplyClosedAsync(LostReportClosed message, CancellationToken ct = default)
+    {
+        var report = await reports.GetByIdAsync(message.ReportId, ct);
+        if (report is null) return ReportMessageResult.Unknown();
+
+        // Cancelled/Rejected stay as they are (the passenger withdrew it, or staff rejected it: that IS the ending).
+        if (report.Status is LostReportStatus.Cancelled or LostReportStatus.Rejected)
+            return new ReportMessageResult(ReportMessageOutcome.ReportIsFinal, report.UserId, report.Status);
+        if (report.Status == LostReportStatus.Closed && report.Resolution is not null)
+            return new ReportMessageResult(ReportMessageOutcome.AlreadyRecorded, report.UserId, report.Status);
+
+        // No stale check here on purpose: closing is the last word on a case, whatever order the messages arrive in.
+        // We still move LastBagTraceStatusAtUtc forward, so a late status change is also dropped as stale (and Closed is final anyway).
+        var now = DateTime.UtcNow;
+        var closedAt = TextClean.CapToNow(message.OccurredAtUtc, now);
+        var note = TextClean.CleanTo(message.Note, 1000);
+        var previous = report.Status;
+
+        report.Status = LostReportStatus.Closed;
+        report.Resolution = message.Resolution;
+        report.ResolutionNote = note;
+        report.ClosedAtUtc = closedAt;
+        report.UpdatedAtUtc = now;
+        if (report.LastBagTraceStatusAtUtc is null || closedAt > report.LastBagTraceStatusAtUtc)
+            report.LastBagTraceStatusAtUtc = closedAt;
+
+        var summary = DeliveryDisplay.Resolution(message.Resolution) + "." + (note is null ? "" : $" {note}");
+        reports.AddHistory(new ReportStatusHistory
+        {
+            ReportId = report.Id,
+            Status = LostReportStatus.Closed,
+            Note = TextClean.Truncate(summary, 1000),
+            Source = HistorySource.BagTrace,
+            ChangedAtUtc = closedAt,
+            MessageId = message.MessageId
+        });
+
+        return new ReportMessageResult(ReportMessageOutcome.Applied, report.UserId, previous, report.CheckedBag?.TagNumber,
+            closedAt, LostReportStatus.Closed, summary);
     }
 
     // ------------------------------------------------------------------ helpers

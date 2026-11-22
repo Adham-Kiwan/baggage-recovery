@@ -17,7 +17,15 @@ public enum HistoryEntryKind
     /// <summary>The report moved to <see cref="ReportStatusHistory.Status"/> (or got a note from staff).</summary>
     StatusChange,
     /// <summary>The passenger edited the bag details; the status stayed the same.</summary>
-    DetailsUpdated
+    DetailsUpdated,
+    /// <summary>SB-14: staff sent an ownership question (Note = the question).</summary>
+    VerificationRequested,
+    /// <summary>SB-14: the passenger answered the ownership question.</summary>
+    VerificationAnswered,
+    /// <summary>SB-15: BagTrace sent a delivery quote (Note = amount, ETA).</summary>
+    QuoteIssued,
+    /// <summary>SB-17: progress of the home delivery (Note = delivery status, courier, note).</summary>
+    DeliveryUpdate
 }
 
 /// <summary>One entry of a report's timeline. Rows are only ever added, never changed (an audit trail).</summary>

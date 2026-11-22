@@ -9,6 +9,7 @@ using SkyBook.Web.Models;
 using SkyBook.Web.Repositories;
 using SkyBook.Web.Services;
 using SkyBook.Web.Services.Identity;
+using SkyBook.Web.Services.Payments;
 using SkyBook.Web.Services.Realtime;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Identity;
@@ -57,12 +58,23 @@ builder.Services.AddScoped<IFlightService, FlightService>();
 builder.Services.AddScoped<IBookingService, BookingService>();
 builder.Services.AddScoped<ILostBagReportRepository, LostBagReportRepository>();
 builder.Services.AddScoped<ILostBagReportService, LostBagReportService>();
+builder.Services.AddScoped<IVerificationService, VerificationService>();
+builder.Services.AddScoped<IDeliveryService, DeliveryService>();
+builder.Services.AddScoped<IPaymentRepository, PaymentRepository>();
+builder.Services.AddScoped<IPaymentService, PaymentService>();
+builder.Services.AddScoped<IFakePayGateway, FakePayGateway>();
 builder.Services.AddScoped<IPassengerNotifier, PassengerNotifier>();
+builder.Services.AddScoped<INotificationRepository, NotificationRepository>();
+builder.Services.AddScoped<INotificationService, NotificationService>();
 
 // ---- RabbitMQ messaging: outbox publisher + inbox consumer (BackgroundServices) ----
 builder.Services.AddRabbitMqMessaging<ApplicationDbContext>(builder.Configuration)
     .AddHandler<PongReplied, PongRepliedHandler>()
-    .AddHandler<LostReportStatusChanged, LostReportStatusChangedHandler>();
+    .AddHandler<LostReportStatusChanged, LostReportStatusChangedHandler>()
+    .AddHandler<VerificationRequested, VerificationRequestedHandler>()
+    .AddHandler<DeliveryQuoteIssued, DeliveryQuoteIssuedHandler>()
+    .AddHandler<DeliveryStatusChanged, DeliveryStatusChangedHandler>()
+    .AddHandler<LostReportClosed, LostReportClosedHandler>();
 
 // ---- Health checks: database + RabbitMQ (rabbitmq check is added by AddRabbitMqMessaging) ----
 builder.Services.AddHealthChecks().AddDbContextCheck<ApplicationDbContext>("database");

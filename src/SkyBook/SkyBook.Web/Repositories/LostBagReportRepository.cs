@@ -19,6 +19,11 @@ public class LostBagReportRepository(ApplicationDbContext db) : ILostBagReportRe
             .Include(r => r.CheckedBag!).ThenInclude(b => b.Booking!).ThenInclude(bk => bk.Flight)
             .Include(r => r.History.OrderBy(h => h.ChangedAtUtc).ThenBy(h => h.Id))
             .Include(r => r.User)
+            .Include(r => r.Verifications)
+            .Include(r => r.Quotes)
+            .Include(r => r.Payments)
+            .Include(r => r.DeliveryUpdates)
+            .AsSplitQuery() // several child collections: one query each instead of one huge cartesian JOIN
             .FirstOrDefaultAsync(r => r.Id == reportId && r.UserId == userId, ct);
 
     public Task<LostBagReport?> GetByIdAsync(Guid reportId, CancellationToken ct = default) =>
@@ -50,4 +55,16 @@ public class LostBagReportRepository(ApplicationDbContext db) : ILostBagReportRe
 
     public void Add(LostBagReport report) => db.LostBagReports.Add(report);
     public void AddHistory(ReportStatusHistory entry) => db.ReportStatusHistory.Add(entry);
+
+    public Task<bool> VerificationExistsAsync(Guid verificationId, CancellationToken ct = default) =>
+        db.VerificationRequests.AnyAsync(v => v.VerificationId == verificationId, ct);
+
+    public void AddVerification(VerificationRequest verification) => db.VerificationRequests.Add(verification);
+
+    public Task<bool> QuoteExistsAsync(Guid quoteId, CancellationToken ct = default) =>
+        db.DeliveryQuotes.AnyAsync(q => q.QuoteId == quoteId, ct);
+
+    public void AddQuote(DeliveryQuote quote) => db.DeliveryQuotes.Add(quote);
+
+    public void AddDeliveryUpdate(DeliveryUpdate update) => db.DeliveryUpdates.Add(update);
 }

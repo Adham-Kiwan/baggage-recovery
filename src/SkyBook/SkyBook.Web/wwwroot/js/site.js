@@ -1,4 +1,12 @@
-﻿// Please see documentation at https://learn.microsoft.com/aspnet/core/client-side/bundling-and-minification
-// for details on configuring this project to bundle and minify static web assets.
+// SkyBook site-wide helpers.
 
-// Write your JavaScript code.
+// Buttons marked .js-submit-once are disabled after a VALID submit (jQuery Validate cancels invalid submits first,
+// which sets defaultPrevented). UX only: the server is still idempotent (e.g. FakePay processes a transaction once).
+document.addEventListener("submit", function (e) {
+    if (e.defaultPrevented) return;
+    e.target.querySelectorAll(".js-submit-once").forEach(function (b) {
+        b.disabled = true;
+        b.dataset.originalText = b.textContent;
+        b.insertAdjacentText("beforeend", "…");
+    });
+});

@@ -1,0 +1,60 @@
+using System.ComponentModel.DataAnnotations;
+
+namespace SkyBook.Web.Models.ViewModels;
+
+/// <summary>The latest delivery quote shown on the report page (SB-15).</summary>
+public class QuoteViewModel
+{
+    public Guid QuoteId { get; init; }
+    public decimal Amount { get; init; }
+    public string Currency { get; init; } = "";
+    public DateTime EstimatedDeliveryUtc { get; init; }
+    public DateTime? ExpiresAtUtc { get; init; }
+    public DateTime IssuedAtUtc { get; init; }
+
+    /// <summary>Why it can't be paid now (null = payable).</summary>
+    public string? BlockedReason { get; init; }
+    public bool IsPayable => BlockedReason is null;
+}
+
+/// <summary>One courier update (SB-17).</summary>
+public class DeliveryUpdateViewModel
+{
+    public BaggageRecovery.Contracts.DeliveryStatus Status { get; init; }
+    public string? CourierName { get; init; }
+    public string? Note { get; init; }
+    public DateTime OccurredAtUtc { get; init; }
+}
+
+/// <summary>The successful FakePay payment shown on the report page once delivery is paid (SB-16).</summary>
+public class PaymentSummaryViewModel
+{
+    public string TransactionId { get; init; } = "";
+    public decimal Amount { get; init; }
+    public string Currency { get; init; } = "";
+    public string? CardBrand { get; init; }
+    public string? CardLast4 { get; init; }
+    public DateTime? PaidAtUtc { get; init; }
+    public string DeliveryAddress { get; init; } = "";
+}
+
+/// <summary>
+/// SB-15/16: "Pay for home delivery" form on the report page. It only carries WHERE to deliver: the amount is
+/// never posted, the server takes it from the stored quote.
+/// </summary>
+public class DeliveryFormViewModel
+{
+    public Guid ReportId { get; set; }
+    public Guid QuoteId { get; set; }
+
+    [Required(ErrorMessage = "Enter the delivery address.")]
+    [StringLength(300, MinimumLength = 10, ErrorMessage = "The address must be between {2} and {1} characters.")]
+    [Display(Name = "Delivery address (street, number, city, postcode)")]
+    public string? DeliveryAddress { get; set; }
+
+    [Required(ErrorMessage = "Enter a phone number the courier can call.")]
+    [Phone, StringLength(20, MinimumLength = 6, ErrorMessage = "The phone number must be between {2} and {1} characters.")]
+    [RegularExpression(@"^\+?[0-9 ()-]{6,20}$", ErrorMessage = "Use digits, spaces, dashes and an optional leading +.")]
+    [Display(Name = "Contact phone for the courier")]
+    public string? ContactPhone { get; set; }
+}
