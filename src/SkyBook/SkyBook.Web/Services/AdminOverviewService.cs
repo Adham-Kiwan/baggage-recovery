@@ -18,6 +18,11 @@ public class AdminOverviewService(IAdminOverviewRepository repository, IConfigur
     {
         var page = Math.Max(1, filter.Page);
         var (items, total) = await repository.SearchBookingsAsync(filter.Q, filter.Status, (page - 1) * PageSize, PageSize, ct);
+        if (items.Count == 0 && total > 0) // page number past the end (old link, typed URL): show the last page instead
+        {
+            page = LastPage(total);
+            (items, total) = await repository.SearchBookingsAsync(filter.Q, filter.Status, (page - 1) * PageSize, PageSize, ct);
+        }
         return new AdminBookingsPageViewModel
         {
             Filter = filter,
@@ -47,6 +52,11 @@ public class AdminOverviewService(IAdminOverviewRepository repository, IConfigur
     {
         var page = Math.Max(1, filter.Page);
         var (items, total) = await repository.SearchReportsAsync(filter.Q, filter.Status, filter.OpenOnly, (page - 1) * PageSize, PageSize, ct);
+        if (items.Count == 0 && total > 0)
+        {
+            page = LastPage(total);
+            (items, total) = await repository.SearchReportsAsync(filter.Q, filter.Status, filter.OpenOnly, (page - 1) * PageSize, PageSize, ct);
+        }
         var counts = await repository.CountReportsByStatusAsync(ct);
 
         return new AdminReportsPageViewModel
@@ -82,6 +92,8 @@ public class AdminOverviewService(IAdminOverviewRepository repository, IConfigur
             }
         };
     }
+
+    private int LastPage(int total) => (int)Math.Ceiling(total / (double)PageSize);
 
     public async Task<AdminReportDetailsViewModel?> GetReportAsync(Guid reportId, CancellationToken ct = default)
     {

@@ -31,7 +31,8 @@ public sealed record ReportUpdatedPush(
     string Status,
     string StatusLabel,
     string BadgeClass,
-    string Icon);
+    string Icon,
+    bool NeedsAction);
 
 /// <summary>Sends live updates to one passenger (all their open tabs) through <see cref="PassengerHub"/>.</summary>
 public interface IPassengerNotifier
@@ -55,7 +56,8 @@ public class PassengerNotifier(
             alert.Status.ToString(),
             LostReportStatusDisplay.Label(alert.Status),
             LostReportStatusDisplay.BadgeClass(alert.Status),
-            LostReportStatusDisplay.Icon(alert.Status));
+            LostReportStatusDisplay.Icon(alert.Status),
+            LostReportStatusDisplay.NeedsPassengerAction(alert.Status));
 
         afterCommit.Enqueue(async () =>
         {

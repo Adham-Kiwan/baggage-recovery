@@ -194,6 +194,10 @@
             if (slot.closest("#report-page")) return; // the report page re-fetches itself
             slot.replaceChildren(badge(n));
         });
+        // SB-21: "Your action needed" pill on the Lost Bags list.
+        document.querySelectorAll('[data-report-id="' + n.reportId + '"] .js-action-needed').forEach(function (pill) {
+            pill.classList.toggle("d-none", !n.needsAction);
+        });
     }
 
     function isReportPage(reportId) {

@@ -30,7 +30,7 @@ public class AdminBookingFilterViewModel
     [Display(Name = "Status")]
     public BookingStatus? Status { get; set; }
 
-    [Range(1, 100000)]
+    /// <summary>Not validated on purpose: the service clamps it to 1…last page, so a bad page number never drops the filters.</summary>
     public int Page { get; set; } = 1;
 }
 
@@ -48,7 +48,7 @@ public class AdminReportFilterViewModel
     [Display(Name = "Open only")]
     public bool OpenOnly { get; set; }
 
-    [Range(1, 100000)]
+    /// <summary>Not validated on purpose: the service clamps it to 1…last page, so a bad page number never drops the filters.</summary>
     public int Page { get; set; } = 1;
 }
 
