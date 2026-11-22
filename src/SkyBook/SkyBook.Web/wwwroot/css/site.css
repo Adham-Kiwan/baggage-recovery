@@ -97,3 +97,15 @@ body.fakepay { background-color: #f3f1fb; }
 
 /* ---- Notifications (SB-18) ---- */
 .notification-unread { background-color: var(--app-brand-light); }
+
+/* SB-21: nav labels never wrap onto two lines (the menu collapses into the hamburger below 992px instead). */
+.app-navbar .nav-link { white-space: nowrap; }
+
+/* SB-21: pager in the brand colour (Bootstrap's default blue otherwise). */
+.pagination {
+  --bs-pagination-color: var(--app-brand);
+  --bs-pagination-hover-color: var(--app-brand-dark);
+  --bs-pagination-active-bg: var(--app-brand);
+  --bs-pagination-active-border-color: var(--app-brand);
+  --bs-pagination-focus-color: var(--app-brand-dark);
+}

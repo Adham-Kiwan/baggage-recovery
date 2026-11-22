@@ -1,5 +1,62 @@
 # SkyBook session log (newest first)
 
+## 2026-11-22 · M5 Polish (SB-19, SB-20, SB-21) · done
+- **Branch:** `feature/skybook-m5`.
+- **Changed:**
+  - SB-19: `Controllers/AdminController.cs` (Bookings, Reports, Report), `Repositories/{I,}AdminOverviewRepository.cs`, `Services/{I,}AdminOverviewService.cs`,
+    `Models/ViewModels/{AdminViewModels,PagerViewModel}.cs`, `Views/Admin/{Bookings,Reports,Report}.cshtml`, `Views/Shared/_Pager.cshtml`,
+    `Views/Shared/_ReportTimeline.cshtml` (timeline extracted from the passenger page, shared with admin), admin nav links. Config `Admin:PageSize` (default 20).
+  - SB-20: `Models/ErrorViewModel.cs`, `Views/Shared/Error.cshtml`, `HomeController.Error/StatusCodePage`, `Program.cs` (exception handler + status code pages
+    in every environment; `Errors:ShowDeveloperPage` = true shows stack traces when debugging).
+  - SB-21: "Your action needed" pill on Lost Bags (+ `needsAction` in the push, toggled live), navbar `expand-lg` + no-wrap labels, brand pager CSS.
+- **How to test:**
+  1. Log in as `admin@skybook.local` → Bookings / Lost reports: search (reference, tag, flight, name, email), status, "Open only", paging (run with env
+     `Admin__PageSize=2` to see several pages with the demo data), open a report → payments, questions, timeline, no forms.
+  2. Any URL that doesn't exist, another passenger's report id, a bad id → "Page not found" (status 404). POST without the antiforgery token → "This form has expired" (400).
+     Stop SQL Server and open a page → "Something went wrong" (500) with a reference, no stack trace; the exception is in the log.
+  3. Phone width (375px): every page, no sideways scrolling. Lost Bags: a report waiting for an answer/payment/pickup shows "Your action needed" (updates live).
+
+### Verification (2026-11-22, local run with `Admin__PageSize=2`, then the rebuilt Docker container; BagTrace stopped)
+| Task | Criterion | How verified | Result |
+|---|---|---|---|
+| SB-19 | Admin sees all bookings and reports | Bookings: 6 rows over 3 pages; Reports: 6 rows over 3 pages, tiles Open 2 / Waiting 2 / Finished 4 | ✅ |
+| SB-19 | Filters | Reports: `openOnly` → 2, `status=Closed` → 3, tag `SB790765` → 1 (other passenger), email + status + page combined; Bookings: Cancelled → 1, "Lina" → 2; no match → empty state | ✅ |
+| SB-19 | Paging keeps filters | Page links carry `q`/`status`/`openOnly`; `page=99` → last page; `page=-3` → page 1; disabled arrows aren't links (fixed) | ✅ |
+| SB-19 | Read-only, admin only | Report detail: both FakePay attempts (last4 only), questions, timeline, 0 forms; passenger → `/Admin/*` = Access denied; unknown id → 404 | ✅ |
+| SB-20 | Server + client validation on every form | Audit: every data-entry view loads `_ValidationScriptsPartial`; GET filters re-checked on the server (bad enum/length → unfiltered list) | ✅ |
+| SB-20 | Friendly 404/500 | `/no/such/page`, bad id, other passenger's report → "Page not found" (404); missing token → "This form has expired" (400); SQL Server stopped → "Something went wrong" (500), reference shown, 0 stack-trace leaks | ✅ |
+| SB-20 | No unhandled exceptions in a demo run | Today's log: errors only during the overnight Docker restart and my deliberate SQL outage; none from the app itself | ✅ |
+| SB-21 | 375px, consistent UI | 13 passenger + 7 admin pages: no element wider than the viewport; tablet (768px): hamburger; desktop: nav on one row; brand-coloured pager | ✅ |
+| SB-21 | Empty states | Lost Bags, Trips, Search, Notifications, Flights, Diagnostics, Admin lists (incl. "no match") | ✅ |
+| SB-21 | Action pill live | Verified → pill hidden, AwaitingPayment → pill shown, without reload | ✅ |
+| All | Docker | `docker compose up --build -d skybook` → `/health` Healthy, 404 page served | ✅ |
+
+**Not verified:** nothing pending inside SkyBook. The integration checkpoints still need BagTrace (see M4 entry).
+
+**Bugs found and fixed:** pager "previous" on page 1 linked to `page=0`, which failed validation and dropped the filters (now clamped, arrows disabled as text);
+a page number past the end showed an empty table (now the last page); the admin navbar wrapped onto two lines between 768 and 992px (now collapses).
+
+### Decisions
+- Admin pages are **read-only**: statuses come from BagTrace, payments from FakePay; an admin changing a report would make the two apps disagree.
+- Admin queries live in their **own repository** (`IAdminOverviewRepository`): every passenger repository method filters by user id, and the "all users"
+  queries don't exist there, so a passenger page can't accidentally call one.
+- Filters are a **GET form** (query string): bookmarkable, back button works, no antiforgery needed (nothing changes).
+- Error pages in **every environment** (the Docker demo runs as Development): stack traces only in the log; `Errors:ShowDeveloperPage` opts in for debugging.
+- The navbar collapses below **992px** (`lg`) instead of 768px: 6 admin links + the user name don't fit in between.
+
+### Defense notes
+- **SB-19:** Controller → `AdminOverviewService` → `AdminOverviewRepository` (AsNoTracking, `Skip/Take`, `CountAsync` for the total). The search is
+  `Contains` → SQL `LIKE` with a parameter, so the text can't inject SQL. The page number is clamped instead of validated, so a bad link never drops the filters.
+- **SB-20:** `UseExceptionHandler("/Home/Error")` catches any unhandled exception, logs it and re-executes a friendly page; `UseStatusCodePagesWithReExecute`
+  does the same for empty 404/403/400 responses, keeping the real status code. The user sees a request id that matches the log line, never the exception.
+- **SB-20:** a 404 for another passenger's report is deliberate (not 403): it doesn't reveal that the id exists.
+- **SB-21:** "Your action needed" uses the same helper (`LostReportStatusDisplay`) on the server and in the push payload, so the live update and a reload agree.
+
+### Next / open issues
+- Next SkyBook work (agreed order): **SH-18 + SH-12** (one shared PR: compose MARS line + persisted data-protection keys), then a **handover guide for Hassan**,
+  then **SB-22** (screenshots + feature list) last.
+- IC-1…IC-4 need Hassan's BagTrace work.
+
 ## 2026-11-22 · M4 Verification, payment, delivery (SB-14 … SB-18, SB-24, SB-23) · done
 - **Branch:** `feature/skybook-m4` (one commit per task, then test fixes).
 - **Changed:**

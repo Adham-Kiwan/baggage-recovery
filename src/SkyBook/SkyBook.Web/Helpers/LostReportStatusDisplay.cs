@@ -47,6 +47,10 @@ public static class LostReportStatusDisplay
         _ => "bi-slash-circle"
     };
 
+    /// <summary>SB-21: statuses where the passenger has to do something (answer, pay, collect): highlighted in lists.</summary>
+    public static bool NeedsPassengerAction(LostReportStatus status) =>
+        status is LostReportStatus.AwaitingVerification or LostReportStatus.AwaitingPayment or LostReportStatus.ReadyForPickup;
+
     public static string NextStepHint(LostReportStatus status) => status switch
     {
         LostReportStatus.Submitted => "Your report was sent to the airport baggage team. You'll see an update here as soon as they receive it.",

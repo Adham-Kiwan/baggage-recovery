@@ -1,0 +1,36 @@
+@model SkyBook.Web.Models.ViewModels.PagerViewModel
+@* SB-19: "21–40 of 57" + Previous / page numbers / Next. Each link keeps the current filters (asp-all-route-data). *@
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3">
+    <span class="small text-muted">@(Model.TotalCount == 0 ? "No results" : $"{Model.FirstItem}–{Model.LastItem} of {Model.TotalCount}")</span>
+    @if (Model.TotalPages > 1)
+    {
+        var from = Math.Max(1, Model.Page - 2);
+        var to = Math.Min(Model.TotalPages, Model.Page + 2);
+        <nav aria-label="Pages">
+            <ul class="pagination pagination-sm mb-0 flex-wrap">
+                @if (Model.Page > 1)
+                {
+                    <li class="page-item"><a class="page-link" asp-action="@Model.Action" asp-all-route-data="Model.With(Model.Page - 1)" aria-label="Previous page">&laquo;</a></li>
+                }
+                else
+                {
+                    <li class="page-item disabled"><span class="page-link" aria-hidden="true">&laquo;</span></li>
+                }
+                @for (var p = from; p <= to; p++)
+                {
+                    <li class="page-item @(p == Model.Page ? "active" : "")" aria-current="@(p == Model.Page ? "page" : null)">
+                        <a class="page-link" asp-action="@Model.Action" asp-all-route-data="Model.With(p)">@p</a>
+                    </li>
+                }
+                @if (Model.Page < Model.TotalPages)
+                {
+                    <li class="page-item"><a class="page-link" asp-action="@Model.Action" asp-all-route-data="Model.With(Model.Page + 1)" aria-label="Next page">&raquo;</a></li>
+                }
+                else
+                {
+                    <li class="page-item disabled"><span class="page-link" aria-hidden="true">&raquo;</span></li>
+                }
+            </ul>
+        </nav>
+    }
+</div>

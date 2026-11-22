@@ -15,9 +15,21 @@ public class HomeController : Controller
         return View();
     }
 
+    /// <summary>SB-20: friendly page for unhandled exceptions (UseExceptionHandler re-executes this). The exception is already logged.</summary>
     [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
-    public IActionResult Error()
+    public IActionResult Error() => ErrorPage(StatusCodes.Status500InternalServerError);
+
+    /// <summary>SB-20: friendly page for error status codes without a body (404, 403, 400…), via UseStatusCodePagesWithReExecute.</summary>
+    [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
+    public IActionResult StatusCodePage(int code) => ErrorPage(code is >= 400 and < 600 ? code : 500);
+
+    private ViewResult ErrorPage(int statusCode)
     {
-        return View(new ErrorViewModel { RequestId = Activity.Current?.Id ?? HttpContext.TraceIdentifier });
+        Response.StatusCode = statusCode; // keep the real status (a 404 page must still answer 404)
+        return View("Error", new ErrorViewModel
+        {
+            StatusCode = statusCode,
+            RequestId = Activity.Current?.Id ?? HttpContext.TraceIdentifier
+        });
     }
 }
