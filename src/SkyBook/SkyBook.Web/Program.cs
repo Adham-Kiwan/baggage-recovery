@@ -85,14 +85,19 @@ var app = builder.Build();
 
 await DbInitializer.InitializeAsync(app.Services);
 
-if (app.Environment.IsDevelopment())
+// SB-20: friendly error pages in EVERY environment (the demo runs as Development in Docker too). The exception handler
+// logs the exception and re-executes /Home/Error; status codes without a body (404 from NotFound(), 403, 400 from the
+// antiforgery check) re-execute /Home/StatusCodePage. Set "Errors:ShowDeveloperPage": true to see stack traces while debugging.
+if (app.Environment.IsDevelopment() && app.Configuration.GetValue("Errors:ShowDeveloperPage", false))
 {
+    app.UseDeveloperExceptionPage();
     app.UseMigrationsEndPoint();
 }
 else
 {
     app.UseExceptionHandler("/Home/Error");
 }
+app.UseStatusCodePagesWithReExecute("/Home/StatusCodePage", "?code={0}");
 
 app.UseSerilogRequestLogging();
 app.UseRouting();
