@@ -1,5 +1,22 @@
 # Shared session log (newest first)
 
+## 2026-11-22 · SH-19 SkyBook hand-over guide + RabbitMQ test scripts · done
+- **Branch:** `shared/sh-19-skybook-handover-guide` (by Adham, needs Hassan's review).
+- **Changed:** new `docs/skybook-integration-guide.md`; new `tools/rabbit/{_api,publish,peek,move_dlq}.py`; `README.md` (link); `SHARED.md` (SH-19).
+- **How to test:** `python3 tools/rabbit/peek.py bagtrace.inbox.dlq 5` lists waiting messages without removing them;
+  `python3 tools/rabbit/publish.py bagtrace.events LostReportStatusChanged lostreport.status.changed '{"reportId":"<id>","newStatus":"Received"}'`
+  with SkyBook running → the report updates live; `move_dlq.py … --dry-run` lists what a replay would move.
+- **Verified 2026-11-22:** publish → consumed by SkyBook; same `--message-id` twice → `Ignored duplicate`; wrong routing key → "NOT ROUTED";
+  `move_dlq.py skybook.inbox.dlq skybook.inbox` moved SkyBook's 2 poison messages, which were dead-lettered again with the same message ids
+  (so type + message_id are kept). Guide facts checked against the code (colours, ignore rules, limits, seed accounts).
+- **Correction:** earlier SkyBook logs said to use the RabbitMQ UI's "Move messages" button; it needs the shovel plugin, which isn't enabled.
+  Use `tools/rabbit/move_dlq.py` (or enable `rabbitmq_shovel` + `rabbitmq_shovel_management`).
+- **Defense notes:**
+  - The consumer's duplicate check uses the `messageId` inside the JSON body; hand-published messages must include it (the script does).
+  - Replaying the DLQ is safe because the inbox ignores messages it already processed (same messageId).
+  - The scripts use the RabbitMQ management HTTP API, the same thing the web UI uses; they're dev tools, not part of either app.
+- **Next / open issues:** Hassan: review; use section 6 of the guide for BT-11…BT-14 and the IC runs; decide replay vs `docker compose down -v` for the DLQ.
+
 ## 2026-11-22 · SH-18 MARS off for skybook + SH-12 SkyBook data-protection keys · SH-18 done, SH-12 SkyBook part done
 - **Branch:** `shared/sh-12-sh-18-compose-keys` (by Adham, needs Hassan's review).
 - **Changed:** `docker-compose.yml` (skybook: no `MultipleActiveResultSets`, `DataProtection__KeysPath: /keys`, volume `skybook-keys`),

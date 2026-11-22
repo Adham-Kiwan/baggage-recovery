@@ -93,3 +93,5 @@ Rules for Claude live in [CLAUDE.md](CLAUDE.md). Backlogs: [SkyBook](docs/progre
 - Never commit `.env` or API keys.
 
 See [docs/PROJECT_PLAN.md](docs/PROJECT_PLAN.md) and [docs/message-catalogue.md](docs/message-catalogue.md).
+How SkyBook behaves on each message, the sequences it expects for the integration checkpoints, and test scripts (`tools/rabbit/`):
+[docs/skybook-integration-guide.md](docs/skybook-integration-guide.md).
