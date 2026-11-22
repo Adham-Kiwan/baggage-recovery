@@ -2,7 +2,7 @@
 
 Owner: Adham Kiwan. Only SkyBook sessions edit this file. Format: see `docs/progress/README.md`.
 
-**Current milestone: M4 (Verification, payment, delivery)**
+**Current milestone: M5 (Polish)**
 
 ## M2 · Core CRUD
 - [x] **SB-01** Domain model + repository/service skeleton · deps: none
@@ -58,18 +58,23 @@ Owner: Adham Kiwan. Only SkyBook sessions edit this file. Format: see `docs/prog
   - Notes: done 2026-11-21. Group `user:{NameIdentifier}` joined in `OnConnectedAsync`; pushes queued and sent by `AfterCommitInterceptor` on commit; SignalR JS 8.0.7 from cdnjs with SRI. Owner gets toast + live timeline; another passenger gets nothing (tested).
 
 ## M4 · Verification, payment, delivery
-- [~] **SB-14** (2026-11-21) Verification: consume `VerificationRequested`, answer → `VerificationAnswered` · deps: SB-13
+- [x] **SB-14** Verification: consume `VerificationRequested`, answer → `VerificationAnswered` · deps: SB-13
   - Accept: the question shows on the report page (live), the passenger answers once, the answer is published, the UI shows "answer sent".
-- [~] **SB-15** (2026-11-21) Consume `DeliveryQuoteIssued` + choose delivery · deps: SB-13
+  - Notes: done 2026-11-22. `VerificationRequest` rows (several rounds); only the newest unanswered question is answerable, once, 2–500 chars; `VerificationAnswered` in the same save; live via the re-fetched report fragment. Verified in `bagtrace.inbox`. Real BagTrace publisher not tested (IC-2).
+- [x] **SB-15** Consume `DeliveryQuoteIssued` + choose delivery · deps: SB-13
   - Accept: the quote (amount, ETA, expiry) is shown with a "Pay for home delivery" button and a delivery address form.
-- [~] **SB-16** (2026-11-21) FakePay dummy gateway → `DeliveryPaymentCompleted` · deps: SB-15
+  - Notes: done 2026-11-22. `DeliveryQuote` rows; latest (by BagTrace time) unexpired quote is payable in Verified/AwaitingPayment; address + phone form; pickup instructions at ReadyForPickup. Invalid quotes (amount ≤ 0, > 1000, bad currency) ignored.
+- [x] **SB-16** FakePay dummy gateway → `DeliveryPaymentCompleted` · deps: SB-15
   - Accept: a hosted-checkout style page; test cards (4242… = success, 4000 0000 0000 0002 = declined); a `PaymentTransaction`
     stores status, amount, last4 and a generated transaction id; success publishes `DeliveryPaymentCompleted` and sets status Paid;
     a declined card shows an error and allows retry.
-- [~] **SB-17** (2026-11-21) Consume `DeliveryStatusChanged` + `LostReportClosed` · deps: SB-13
+  - Notes: done 2026-11-22. FakePay checkout (own layout) → result → report. Pending tx created server-side with the quote's amount; only last4 + brand + `FP_` id stored. Idempotent (Pending-only + RowVersion + unique Succeeded/report index): 3 parallel submits → 1 payment. Paid + history + `DeliveryPaymentCompleted` in one save (verified in `bagtrace.inbox`).
+- [x] **SB-17** Consume `DeliveryStatusChanged` + `LostReportClosed` · deps: SB-13
   - Accept: delivery progress and the final resolution appear on the timeline (live); a closed report is read-only.
-- [~] **SB-18** (2026-11-21) In-app notifications center · deps: SB-13
+  - Notes: done 2026-11-22. `DeliveryUpdate` rows + timeline; `LostReportClosed` → Closed + resolution, read-only (no forms). Live. Delivery facts still recorded on a Closed report (late retry), never on Cancelled/Rejected.
+- [x] **SB-18** In-app notifications center · deps: SB-13
   - Accept: every consumed BagTrace message creates a `Notification` for the passenger; a navbar bell with an unread count (live via SignalR).
+  - Notes: done 2026-11-22. `Notification` created by every applied BagTrace message in the handler's transaction; bell + notifications page update live after commit (count re-fetched from the DB); mark-read / open / mark-all-read; other users see nothing.
 
 ## M5 · Polish
 - [ ] **SB-19** Admin overview pages · deps: SB-09
@@ -78,12 +83,14 @@ Owner: Adham Kiwan. Only SkyBook sessions edit this file. Format: see `docs/prog
   - Accept: every form has server + client validation; friendly 404/500 pages; no unhandled exceptions in the logs during a full demo run.
 - [ ] **SB-21** UI/responsive polish · deps: M4
   - Accept: consistent cards/badges/icons; checked at 375px width; empty states on every list.
-- [~] **SB-23** (2026-11-21) Review `MultipleActiveResultSets=true` in the SkyBook connection string · deps: none
+- [x] **SB-23** Review `MultipleActiveResultSets=true` in the SkyBook connection string · deps: none
   - Accept: EF logs "Savepoints are disabled because MARS is enabled" on every explicit transaction (booking, inbox consumer).
     Decide whether MARS is needed; if not, remove it from `appsettings.Development.json` (and ask for the compose change via an SH task).
-- [~] **SB-24** (2026-11-21) Re-show Edit/Cancel live when a report moves back to an editable status · deps: SB-13
+  - Notes: done 2026-11-22. MARS not needed (all queries buffered, no lazy loading); removed from `appsettings.Development.json`, full M4 test ran without it. Compose change requested as **SH-18** in SHARED.md.
+- [x] **SB-24** Re-show Edit/Cancel live when a report moves back to an editable status · deps: SB-13
   - Accept: if BagTrace moves a report from e.g. Verified back to Searching, the open report page shows the Edit/Cancel
     buttons again without reload (today the live update only removes buttons; a reload shows them). Found in M3.
+  - Notes: done 2026-11-22. After any push the report page re-fetches `/LostBags/Live/{id}` (server-rendered fragment), so Edit/Cancel reappear when allowed; typed input is kept. Verified Verified → Searching live.
 
 ## M6 · Delivery
 - [ ] **SB-22** SkyBook screenshots + feature list for the final docs (feeds SH-14)
