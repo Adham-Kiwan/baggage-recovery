@@ -9,6 +9,7 @@ using BagTrace.Web.Models;
 using BagTrace.Web.Repositories;
 using BagTrace.Web.Security;
 using BagTrace.Web.Services;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -42,6 +43,10 @@ builder.Services.AddDefaultIdentity<ApplicationUser>(options =>
     .AddRoles<IdentityRole>()
     .AddEntityFrameworkStores<ApplicationDbContext>()
     .AddSignInManager<StaffSignInManager>();
+
+var dataProtection = builder.Services.AddDataProtection().SetApplicationName("BagTrace");
+if (builder.Configuration["DataProtection:KeysPath"] is { Length: > 0 } keysPath)
+    dataProtection.PersistKeysToFileSystem(new DirectoryInfo(keysPath));
 
 builder.Services.ConfigureApplicationCookie(options =>
 {
