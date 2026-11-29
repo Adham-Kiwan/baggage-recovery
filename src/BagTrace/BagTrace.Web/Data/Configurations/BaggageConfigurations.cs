@@ -33,6 +33,17 @@ internal sealed class CaseStatusHistoryConfiguration : IEntityTypeConfiguration<
     }
 }
 
+internal sealed class PendingReportChangeConfiguration : IEntityTypeConfiguration<PendingReportChange>
+{
+    public void Configure(EntityTypeBuilder<PendingReportChange> builder)
+    {
+        builder.HasKey(item => item.ReportId);
+        builder.Property(item => item.Color).HasMaxLength(80);
+        builder.Property(item => item.Brand).HasMaxLength(100);
+        builder.Property(item => item.LastSeenLocation).HasMaxLength(200);
+    }
+}
+
 internal sealed class ExpectedBagConfiguration : IEntityTypeConfiguration<ExpectedBag>
 {
     public void Configure(EntityTypeBuilder<ExpectedBag> builder)

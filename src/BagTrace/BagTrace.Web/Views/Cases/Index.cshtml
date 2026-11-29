@@ -1,0 +1,33 @@
+@model CaseSearch
+@{
+    ViewData["Title"] = "Cases";
+}
+<h1 class="h2 mb-4">Lost baggage cases</h1>
+<form method="get" asp-action="Index" class="card mb-4">
+    <div class="card-body">
+        <div asp-validation-summary="All" class="text-danger" role="alert"></div>
+        <div class="row g-3 align-items-end">
+            <div class="col-sm">
+                <label asp-for="Status" class="form-label"></label>
+                <select asp-for="Status" asp-items="Html.GetEnumSelectList<LostReportStatus>()" class="form-select">
+                    <option value="">All statuses</option>
+                </select>
+            </div>
+            <div class="col-sm">
+                <label asp-for="Flight" class="form-label"></label>
+                <input asp-for="Flight" class="form-control" />
+            </div>
+            <div class="col-sm">
+                <label asp-for="Date" class="form-label"></label>
+                <input asp-for="Date" type="date" class="form-control" />
+            </div>
+            <div class="col-lg-auto d-flex flex-wrap gap-2">
+                <button class="btn btn-outline-light" type="submit">Apply filters</button>
+                <a asp-action="Index" class="btn btn-link">Clear</a>
+            </div>
+        </div>
+    </div>
+</form>
+<div data-staff-fragment="@Url.Action("ListFragment")@Context.Request.QueryString">
+    <partial name="_CaseRows" model="Model.Cases" />
+</div>

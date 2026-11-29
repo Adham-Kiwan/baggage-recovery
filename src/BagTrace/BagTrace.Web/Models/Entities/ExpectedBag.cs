@@ -15,4 +15,5 @@ public class ExpectedBag
     public BagType BagType { get; set; }
     public string? Color { get; set; }
     public decimal WeightKg { get; set; }
+    public DateTime? LastCheckInAtUtc { get; set; }
 }

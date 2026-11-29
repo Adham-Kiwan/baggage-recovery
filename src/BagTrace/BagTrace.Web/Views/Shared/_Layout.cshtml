@@ -5,10 +5,12 @@
     var admin = User.IsInRole("Admin");
     var manager = User.IsInRole("Manager");
     var operational = admin || manager || User.IsInRole("Staff");
+    var liveCases = operational && (controller == "Cases" || (controller == "Home" && section == "Index"));
     var navItems = new List<(string Label, string Controller, string Action, string Section)>
     {
         ("Dashboard", "Home", "Index", "Index"),
-        ("Cases", "Home", "Cases", "Cases"),
+        ("Cases", "Cases", "Index", "Cases"),
+        ("Manifest", "Manifest", "Index", "Manifest"),
         ("Found bags", "FoundBags", "Index", "FoundBags")
     };
     if (admin || manager)
@@ -68,6 +70,26 @@
     </div>
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    @if (liveCases)
+    {
+        <div data-staff-live="@Url.Content("~" + BagTrace.Web.Hubs.StaffHub.Path)"
+             class="toast-container position-fixed bottom-0 end-0 p-3">
+            <div id="staff-case-toast" class="toast" role="status" aria-live="polite" aria-atomic="true">
+                <div class="toast-header">
+                    <strong class="me-auto">New lost baggage case</strong>
+                    <button type="button" class="btn-close" data-bs-dismiss="toast" aria-label="Dismiss"></button>
+                </div>
+                <div class="toast-body"><a asp-area="" asp-controller="Cases" asp-action="Index">Open cases</a></div>
+            </div>
+        </div>
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.7/signalr.min.js"
+                integrity="sha384-mU1xC5yC2LldSW74Rj1Ax8wPiLw/28V5eh51uKJMlBbRVsOtUYd4xyzNsgIAJARB"
+                crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+    }
     @await RenderSectionAsync("Scripts", required: false)
+    @if (liveCases)
+    {
+        <script src="~/js/staff-live.js" asp-append-version="true"></script>
+    }
 </body>
 </html>

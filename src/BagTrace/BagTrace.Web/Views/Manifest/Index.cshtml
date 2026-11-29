@@ -1,0 +1,53 @@
+@model ManifestSearch
+@{
+    ViewData["Title"] = "Manifest";
+}
+<h1 class="h2 mb-4">Checked baggage manifest</h1>
+<form method="get" asp-action="Index" class="card mb-4">
+    <div class="card-body">
+        <div asp-validation-summary="All" class="text-danger" role="alert"></div>
+        <div class="row g-3 align-items-end">
+            <div class="col-sm">
+                <label asp-for="Tag" class="form-label"></label>
+                <input asp-for="Tag" class="form-control" />
+            </div>
+            <div class="col-sm">
+                <label asp-for="Flight" class="form-label"></label>
+                <input asp-for="Flight" class="form-control" />
+            </div>
+            <div class="col-lg-auto d-flex align-items-center gap-2">
+                <button class="btn btn-outline-light" type="submit">Search</button>
+                <a asp-action="Index" class="btn btn-link">Clear</a>
+            </div>
+        </div>
+    </div>
+</form>
+@if (Model.Bags.Count == 0)
+{
+    <p class="card card-body text-body-secondary">No checked bags match your search.</p>
+}
+else
+{
+    <div class="card">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr><th scope="col">Bag tag</th><th scope="col">Passenger</th><th scope="col">Flight</th>
+                        <th scope="col">Route</th><th scope="col">Departure (UTC)</th><th scope="col">Type</th>
+                        <th scope="col">Color</th><th scope="col">Weight (kg)</th></tr>
+                </thead>
+                <tbody>
+                @foreach (var bag in Model.Bags)
+                {
+                    <tr data-bag-id="@bag.BagId">
+                        <th scope="row">@bag.TagNumber</th><td>@bag.PassengerName</td><td>@bag.FlightNumber</td>
+                        <td class="text-nowrap">@bag.Origin → @bag.Destination</td>
+                        <td class="text-nowrap">@bag.DepartureUtc.ToString("yyyy-MM-dd HH:mm")</td>
+                        <td>@bag.BagType</td><td>@(bag.Color ?? "—")</td><td>@bag.WeightKg.ToString("0.##")</td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}

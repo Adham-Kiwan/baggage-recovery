@@ -1,0 +1,16 @@
+@model CaseDetails
+@{
+    ViewData["Title"] = "Case details";
+}
+<a asp-action="Index" class="d-inline-block mb-3">← Cases</a>
+<h1 class="h2 mb-3">Case for bag @Model.Summary.TagNumber</h1>
+@if (ViewData["StatusError"] is string message)
+{
+    <div class="alert alert-danger" role="alert">@message</div>
+}
+<div data-staff-fragment="@Url.Action("DetailsFragment", new { id = Model.Summary.ReportId })">
+    <partial name="_CaseDetails" />
+</div>
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

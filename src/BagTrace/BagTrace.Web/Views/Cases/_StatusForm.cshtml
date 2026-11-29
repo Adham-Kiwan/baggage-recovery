@@ -1,0 +1,27 @@
+@model CaseDetails
+<form method="post" asp-controller="Cases" asp-action="ChangeStatus" asp-route-id="@Model.Summary.ReportId"
+      class="card mb-4" data-case-form>
+    <div class="card-body p-4">
+        <h2 class="h5 mb-3">Change status</h2>
+        <input type="hidden" name="Change.PreviousStatus" value="@Model.Summary.Status" />
+        <div class="row g-3 align-items-end">
+            <div class="col-md-4">
+                <label for="Change_Status" class="form-label">New status</label>
+                <select id="Change_Status" name="Change.Status" required class="form-select"
+                        data-val="true" data-val-required="Choose a new status.">
+                    <option value="">Choose a status</option>
+                    @foreach (var status in Model.AllowedStatuses)
+                    {
+                        <option value="@status">@(status == LostReportStatus.PotentialMatch ? "Potential match" : status.ToString())</option>
+                    }
+                </select>
+                <span class="text-danger" data-valmsg-for="Change.Status" data-valmsg-replace="true"></span>
+            </div>
+            <div class="col-md">
+                <label for="Change_Note" class="form-label">Note</label>
+                <input id="Change_Note" name="Change.Note" maxlength="500" class="form-control" />
+            </div>
+            <div class="col-md-auto"><button class="btn btn-primary" type="submit">Save status</button></div>
+        </div>
+    </div>
+</form>
