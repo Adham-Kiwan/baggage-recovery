@@ -1,8 +1,31 @@
-﻿@{
-    ViewData["Title"] = "Home Page";
+@{
+    ViewData["Title"] = "Dashboard";
 }
-
-<div class="text-center">
-    <h1 class="display-4">Welcome</h1>
-    <p>Learn about <a href="https://learn.microsoft.com/aspnet/core">building Web apps with ASP.NET Core</a>.</p>
+<header class="dashboard-heading d-flex flex-wrap gap-3 align-items-end justify-content-between mb-4">
+    <div>
+        <h1 class="h2 mb-2">Operations dashboard</h1>
+        <p class="text-body-secondary mb-0">Airport baggage recovery</p>
+    </div>
+    <a class="btn btn-primary" asp-controller="FoundBags" asp-action="Create">Register found bag</a>
+</header>
+<div class="row g-3 mb-4">
+    @foreach (var name in new[] { "Open cases", "Found bags", "Potential matches", "Ready for pickup" })
+    {
+        <div class="col-6 col-xl-3">
+            <section class="card h-100 kpi-card">
+                <div class="card-body">
+                    <h2 class="h6 text-body-secondary">@name</h2>
+                    <p class="fs-2 mb-1" aria-label="Count unavailable">—</p>
+                    <small class="text-body-secondary">Coming later</small>
+                </div>
+            </section>
+        </div>
+    }
 </div>
+<section class="card">
+    <div class="card-body p-4">
+        <h2 class="h5">Found baggage registry</h2>
+        <p class="text-body-secondary">Search recovered baggage by status, found date or bag type.</p>
+        <a asp-controller="FoundBags" asp-action="Index">View found bags</a>
+    </div>
+</section>

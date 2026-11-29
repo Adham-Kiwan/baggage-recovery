@@ -1,0 +1,51 @@
+@model FoundBagForm
+<div asp-validation-summary="ModelOnly" class="text-danger" role="alert"></div>
+<div class="row g-3">
+    <div class="col-md-6">
+        <label asp-for="Location" class="form-label"></label>
+        <input asp-for="Location" class="form-control" />
+        <span asp-validation-for="Location" class="text-danger"></span>
+    </div>
+    <div class="col-md-6">
+        <label asp-for="FoundAtUtc" class="form-label"></label>
+        <input asp-for="FoundAtUtc" asp-format="{0:yyyy-MM-ddTHH:mm}" type="datetime-local" class="form-control" />
+        <span asp-validation-for="FoundAtUtc" class="text-danger"></span>
+    </div>
+    <div class="col-md-6">
+        <label asp-for="BagType" class="form-label"></label>
+        <select asp-for="BagType" asp-items="Html.GetEnumSelectList<BagType>()" class="form-select">
+            <option value="">Choose a type</option>
+        </select>
+        <span asp-validation-for="BagType" class="text-danger"></span>
+    </div>
+    <div class="col-md-6">
+        <label asp-for="Color" class="form-label"></label>
+        <input asp-for="Color" class="form-control" />
+        <span asp-validation-for="Color" class="text-danger"></span>
+    </div>
+    <div class="col-md-6">
+        <label asp-for="Brand" class="form-label"></label>
+        <input asp-for="Brand" class="form-control" />
+        <span asp-validation-for="Brand" class="text-danger"></span>
+    </div>
+    <div class="col-md-6">
+        <label asp-for="TagNumber" class="form-label"></label>
+        <input asp-for="TagNumber" class="form-control" />
+        <span asp-validation-for="TagNumber" class="text-danger"></span>
+    </div>
+    <div class="col-12">
+        <label asp-for="Marks" class="form-label"></label>
+        <textarea asp-for="Marks" class="form-control" rows="3"></textarea>
+        <span asp-validation-for="Marks" class="text-danger"></span>
+    </div>
+    <div class="col-12 mb-4">
+        <label asp-for="Photo" class="form-label">@(Model.CurrentBag?.HasPhoto == true ? "Replace photo" : "Photo")</label>
+        <input asp-for="Photo" type="file" class="form-control" accept=".jpg,.jpeg,.png" aria-describedby="photo-help" />
+        <div id="photo-help" class="form-text">Optional. JPG or PNG, up to 5 MB.</div>
+        <span asp-validation-for="Photo" class="text-danger"></span>
+        @if (Model.CurrentBag?.HasPhoto == true)
+        {
+            <a asp-action="Photo" asp-route-id="@Model.CurrentBag.Id" class="d-inline-block mt-2">View current photo</a>
+        }
+    </div>
+</div>

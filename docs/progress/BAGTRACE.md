@@ -5,21 +5,26 @@ Owner: Hassan Kleit. Only BagTrace sessions edit this file. Format: see `docs/pr
 **Current milestone: M2 (Core CRUD)**
 
 ## M2 · Core CRUD
-- [ ] **BT-01** Domain model + repository/service skeleton · deps: none
+- [x] **BT-01** Domain model + repository/service skeleton · deps: none
   - Accept: entities `LostCase` (+ `CaseStatusHistory`), `ExpectedBag`, `FoundBag`, `MatchCandidate`, `Verification`,
     `Delivery` in `Models/Entities`; Fluent config (`LostCase.ReportId` unique, `ExpectedBag.TagNumber` unique);
     repositories + services registered in DI; migration `AddBaggageDomain` applies cleanly.
-- [ ] **BT-02** BagTrace layout & dashboard shell · deps: none
+  - Notes (2026-11-29): Fresh SQL Server database and M1 upgrade passed. Verified domain tables and unique indexes, and preserved the M1 account and messaging history.
+- [x] **BT-02** BagTrace layout & dashboard shell · deps: none
   - Accept: dark ops theme, sidebar/topbar nav by role (Staff: Cases, Found Bags; Manager: + Reports; Admin: + Staff, Diagnostics),
     a dashboard page with KPI cards (placeholders for now), responsive.
-- [ ] **BT-03** Staff accounts management · deps: none
+  - Notes (2026-11-29): Role navigation and direct route authorization passed. Chrome verified the dark dashboard, mobile menu and desktop sidebar at 375px and 1440px.
+- [x] **BT-03** Staff accounts management · deps: none
   - Accept: public registration disabled (Register page removed or redirected); Admin creates/edits/deactivates staff users
     and assigns Admin/Manager/Staff roles; FullName shown in the navbar.
-- [ ] **BT-04** Found bag registry (CRUD + photo upload) · deps: BT-01
+  - Notes (2026-11-29): Exercised Admin account administration, denied direct registration GET/POST, and verified that role changes and deactivation revoke existing sessions.
+- [~] (2026-11-29) **BT-04** Found bag registry (CRUD + photo upload) · deps: BT-01
   - Accept: Staff register a found bag (location found, found at, type, color, brand, tag if readable, marks, photo ≤ 5 MB,
     jpg/png only); stored on a Docker volume (`/app/uploads`); list with filters (status, date, type); edit/delete.
-- [ ] **BT-05** Seed demo data · deps: BT-01, SH-11
+  - Notes (2026-11-29): Local acceptance passed for CRUD, UTC date/type/status filters, JPG and PNG, rejection checks, access control, cleanup and photo persistence after process restart. The `/app/uploads` volume and container recreation check are deferred to separately authorized shared integration.
+- [x] **BT-05** Seed demo data · deps: BT-01, SH-11
   - Accept: Development-only, idempotent seed of demo staff (one per role) and a few found bags following `docs/demo-data.md`.
+  - Notes (2026-11-29): Two Development starts kept one account per demo role and one row for each of FB-001 through FB-003. Production seeded only the configured bootstrap Admin. Expected bags, cases and messaging tables stayed empty on the fresh test database.
 
 ## M3 · Lost-bag workflow
 - [ ] **BT-06** Consume `BagCheckedIn` → expected-bag manifest · deps: BT-01
