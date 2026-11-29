@@ -57,11 +57,8 @@ Edited only through `shared/*` branches merged by PR. See `docs/progress/README.
   - Accept: a poison message lands in the DLQ (visible in the RabbitMQ UI and Diagnostics); a handler failure shows Retried ×3 then DeadLettered.
 
 ## M6 · Delivery
-- [~] **SH-12** (2026-11-22) Persist data-protection keys in both apps (a shared volume or DB) so logins survive container rebuilds
-  - Notes: **SkyBook part done** (branch `shared/sh-12-sh-18-compose-keys`, D-013): `DataProtection:KeysPath` → `PersistKeysToFileSystem`, compose sets
-    `/keys` on the named volume `skybook-keys`; a login survived `docker compose up --build --force-recreate`. **BagTrace part left for Hassan** (his code):
-    in `Program.cs` add `builder.Services.AddDataProtection().SetApplicationName("BagTrace")` + `.PersistKeysToFileSystem(new DirectoryInfo(path))` when
-    `DataProtection:KeysPath` is set; in compose give `bagtrace` `DataProtection__KeysPath: /keys` and a `bagtrace-keys:/keys` volume. Then mark `[x]`.
+- [x] **SH-12** Persist data-protection keys in both apps (a shared volume or DB) so logins survive container rebuilds
+  - Notes (2026-11-29). SkyBook's login survived a rebuild and recreation on 2026-11-22 using `skybook-keys` (D-013). BagTrace uses its own application name and `bagtrace-keys` volume. On `shared/bagtrace-docker-persistence`, the original Staff cookie opened the saved record after forced BagTrace container recreation, and the key ring hash matched before and after.
 - [ ] **SH-13** Architecture diagram (`docs/architecture.png` or mermaid in README)
 - [ ] **SH-14** Final documentation: features list, screenshots of both apps, setup steps, updated message catalogue
 - [ ] **SH-15** Demo script (3–5 min) rehearsed: full round trip + offline app + DLQ, and each student can explain both apps

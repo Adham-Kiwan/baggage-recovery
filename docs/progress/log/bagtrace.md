@@ -1,5 +1,17 @@
 # BagTrace session log
 
+## 2026-11-29 · BT-04 and SH-12 · Docker persistence
+
+- **Branch and base.** `shared/bagtrace-docker-persistence` from clean `dev` at `4497050ab5377e328608858ced339b3e96e732f1`.
+- **Changed paths.** `docker-compose.yml`, `src/BagTrace/BagTrace.Web/Program.cs`, `docs/progress/BAGTRACE.md`, `docs/progress/SHARED.md` and this log. No migration or message changes.
+- **Build.** `docker compose config --quiet`, the BagTrace Docker image build and `dotnet build BaggageRecovery.sln -c Release --no-restore` passed. The solution build reported zero warnings and errors.
+- **Container acceptance.** Used Compose project `bagtrace-persistence-check` with its own SQL Server, RabbitMQ, upload and key volumes and BagTrace on loopback port 18502. Both dependencies reported Healthy. Signed in as Staff through the Identity form, posted Found Bags Create with a valid PNG, then opened Details and retrieved the protected photo. Ran `docker compose up -d --no-build --no-deps --force-recreate bagtrace` with the same project and override. Only the BagTrace container ID changed. The original Identity cookie opened the same record without another sign-in. Photo SHA-256 before and after was `5e3d382db4dd83d59aa5742793ad6b7903409e865c83bcbc54835049f043bc15`. The key ring file hash also matched. Both directories were readable, writable and traversable as the container user, with mode `0755` and owner `0:0`.
+- **Regression.** The upload rejected text named as PNG and a POST without an antiforgery token. The photo route redirected anonymous requests to login and returned 404 for an unknown record. The direct upload path returned 404 for the stored filename, and Staff were denied Admin Diagnostics. Compose resolved distinct key volumes for the two apps.
+- **Defense notes.**
+  - SQL stores the generated photo filename. The named upload volume keeps its file across container replacement, and the protected photo action continues to resolve it through the record.
+  - The persisted Data Protection keys let a fresh container decrypt the existing Identity cookie. Each app has its own application name and key volume.
+- **Status.** BT-04 and SH-12 are complete. BT-08 ReadyForPickup remains deferred.
+
 ## 2026-11-29 · BT-06–BT-09 · M3 implementation and isolated IC-1
 
 - **Manual acceptance.** Hassan verified report creation, automatic case arrival, passenger and baggage details, status synchronization, passenger edits and cancellation, and live SignalR updates without refreshing the browser. Planning approved M3 integration into dev. The BT-04 Docker persistence and BT-08 ReadyForPickup criteria remain deferred.

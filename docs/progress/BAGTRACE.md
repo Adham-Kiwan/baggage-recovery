@@ -18,10 +18,10 @@ Owner: Hassan Kleit. Only BagTrace sessions edit this file. Format: see `docs/pr
   - Accept: public registration disabled (Register page removed or redirected); Admin creates/edits/deactivates staff users
     and assigns Admin/Manager/Staff roles; FullName shown in the navbar.
   - Notes (2026-11-29): Exercised Admin account administration, denied direct registration GET/POST, and verified that role changes and deactivation revoke existing sessions.
-- [~] (2026-11-29) **BT-04** Found bag registry (CRUD + photo upload) · deps: BT-01
+- [x] **BT-04** Found bag registry (CRUD + photo upload) · deps: BT-01
   - Accept: Staff register a found bag (location found, found at, type, color, brand, tag if readable, marks, photo ≤ 5 MB,
     jpg/png only); stored on a Docker volume (`/app/uploads`); list with filters (status, date, type); edit/delete.
-  - Notes (2026-11-29): Local acceptance passed for CRUD, UTC date/type/status filters, JPG and PNG, rejection checks, access control, cleanup and photo persistence after process restart. The `/app/uploads` volume and container recreation check are deferred to separately authorized shared integration.
+  - Notes (2026-11-29). Local acceptance passed for CRUD, UTC date/type/status filters, JPG and PNG, rejection checks, access control, cleanup and photo persistence after process restart. In isolated Compose, Staff registered a found bag with a PNG on the `/app/uploads` named volume. After recreating only BagTrace, the original session retrieved the same record and byte-identical photo.
 - [x] **BT-05** Seed demo data · deps: BT-01, SH-11
   - Accept: Development-only, idempotent seed of demo staff (one per role) and a few found bags following `docs/demo-data.md`.
   - Notes (2026-11-29): Two Development starts kept one account per demo role and one row for each of FB-001 through FB-003. Production seeded only the configured bootstrap Admin. Expected bags, cases and messaging tables stayed empty on the fresh test database.

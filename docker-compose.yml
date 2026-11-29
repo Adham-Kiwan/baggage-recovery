@@ -76,8 +76,13 @@ services:
       Seed__AdminEmail: ${BAGTRACE_ADMIN_EMAIL}
       Seed__AdminPassword: ${BAGTRACE_ADMIN_PASSWORD}
       Gemini__ApiKey: ${GEMINI_API_KEY}
+      Uploads__Path: /app/uploads
+      DataProtection__KeysPath: /keys
     ports:
       - "5002:8080"
+    volumes:
+      - bagtrace-uploads:/app/uploads
+      - bagtrace-keys:/keys
     depends_on:
       sqlserver:
         condition: service_healthy
@@ -88,3 +93,5 @@ volumes:
   sqldata:
   rabbitdata:
   skybook-keys:    # SH-12: SkyBook's ASP.NET Core data-protection keys (auth cookies, antiforgery tokens)
+  bagtrace-uploads:
+  bagtrace-keys:
