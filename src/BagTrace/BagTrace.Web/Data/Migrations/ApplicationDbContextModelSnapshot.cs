@@ -182,7 +182,8 @@ namespace BagTrace.Web.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("LostCaseId");
+                    b.HasIndex("LostCaseId")
+                        .IsUnique();
 
                     b.HasIndex("QuoteId")
                         .IsUnique();
@@ -192,6 +193,41 @@ namespace BagTrace.Web.Data.Migrations
                         .HasFilter("[TransactionId] IS NOT NULL");
 
                     b.ToTable("Deliveries");
+                });
+
+            modelBuilder.Entity("BagTrace.Web.Models.Entities.DeliveryQuote", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(3)");
+
+                    b.Property<DateTime>("EstimatedDeliveryUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("ExpiresAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("IssuedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("LostCaseId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("LostCaseId", "IssuedAtUtc");
+
+                    b.ToTable("DeliveryQuote");
                 });
 
             modelBuilder.Entity("BagTrace.Web.Models.Entities.ExpectedBag", b =>
@@ -442,7 +478,13 @@ namespace BagTrace.Web.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("FoundBagId");
+                    b.HasIndex("FoundBagId")
+                        .IsUnique()
+                        .HasFilter("[Decision] = 1");
+
+                    b.HasIndex("LostCaseId")
+                        .IsUnique()
+                        .HasFilter("[Decision] = 1");
 
                     b.HasIndex("LostCaseId", "FoundBagId")
                         .IsUnique();
@@ -506,6 +548,9 @@ namespace BagTrace.Web.Data.Migrations
                     b.Property<Guid>("LostCaseId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<Guid?>("MatchCandidateId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("Question")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
@@ -516,10 +561,16 @@ namespace BagTrace.Web.Data.Migrations
                     b.Property<DateTime?>("ReviewedAtUtc")
                         .HasColumnType("datetime2");
 
+                    b.Property<string>("ReviewedBy")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
                     b.Property<int>("Status")
                         .HasColumnType("int");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("MatchCandidateId");
 
                     b.HasIndex("LostCaseId", "RequestedAtUtc");
 
@@ -788,6 +839,15 @@ namespace BagTrace.Web.Data.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("BagTrace.Web.Models.Entities.DeliveryQuote", b =>
+                {
+                    b.HasOne("BagTrace.Web.Models.Entities.LostCase", null)
+                        .WithMany()
+                        .HasForeignKey("LostCaseId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("BagTrace.Web.Models.Entities.MatchCandidate", b =>
                 {
                     b.HasOne("BagTrace.Web.Models.Entities.FoundBag", null)
@@ -810,6 +870,11 @@ namespace BagTrace.Web.Data.Migrations
                         .HasForeignKey("LostCaseId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.HasOne("BagTrace.Web.Models.Entities.MatchCandidate", null)
+                        .WithMany()
+                        .HasForeignKey("MatchCandidateId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<string>", b =>

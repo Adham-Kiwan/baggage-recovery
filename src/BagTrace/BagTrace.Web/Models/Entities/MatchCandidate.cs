@@ -4,7 +4,8 @@ public enum MatchDecision
 {
     Pending,
     Accepted,
-    Rejected
+    Rejected,
+    Released
 }
 
 public class MatchCandidate

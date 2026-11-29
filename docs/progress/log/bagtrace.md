@@ -1,5 +1,52 @@
 # BagTrace session log
 
+## 2026-11-29 · M4 manual browser acceptance approved by Planning
+
+- Uploaded a red suitcase photo. Genuine Gemini analysis returned suggestions. Staff reviewed them, saved them and confirmed persistence.
+- Verified weighted matching and exact-tag matching. Verification questions and passenger answers synchronized live. Staff explicitly confirmed ownership.
+- Issued a 25 USD delivery quote. SkyBook FakePay succeeded and BagTrace received payment. Courier dispatch, delivery and closure synchronized in both apps.
+- Completed a separate airport pickup without payment. BT-08 and BT-10 through BT-14 remain complete.
+
+### M5/M6 BagTrace backlog
+
+- Analyze photos during found-bag creation and highlight AI-suggested attributes.
+- Show candidate photos and compare attributes. Define handling for conflicting readable baggage tags.
+- Use consistent, meaningful status colours and make payment confirmation prominent.
+- Show human-readable status and baggage type names. Make status history compact and readable.
+- Investigate MARS warnings.
+
+### Joint review with Adham
+
+- Passenger selection of collection method, delivery address before quotation, and justification of the delivery charge.
+- Destination-dependent quotations and estimated arrival.
+- Passenger receipt confirmation and delivery disputes.
+- Incorrect SkyBook lost-report action for successfully recovered bags.
+
+
+## 2026-11-29 · BT-08, BT-10–BT-14 · M4 recovery workflow
+
+- **Branch and base.** `feature/bagtrace-m4` from clean local `dev` at `856fd9f7ba7c051c83cefc25d509ab433f445101`. All work is unstaged. Protected local `main` remains at `bdd0bb8086a95aa62cbc5a1ebaafedd06c3def6b`.
+- **Changed paths.** Under `src/BagTrace/BagTrace.Web/`:
+  - `Controllers/CasesController.cs`, `Controllers/FoundBagsController.cs`
+  - `Data/Configurations/BaggageConfigurations.cs`, `Data/Migrations/20261129160729_AddCaseRecoveryWorkflow.cs`, `Data/Migrations/20261129160729_AddCaseRecoveryWorkflow.Designer.cs`, `Data/Migrations/ApplicationDbContextModelSnapshot.cs`
+  - `Messaging/Handlers/DeliveryPaymentCompletedHandler.cs`, `Messaging/Handlers/VerificationAnsweredHandler.cs`
+  - `Models/Entities/DeliveryQuote.cs`, `Models/Entities/MatchCandidate.cs`, `Models/Entities/Verification.cs`, `Models/ViewModels/CaseModels.cs`, `Models/ViewModels/CaseRecoveryModels.cs`, `Models/ViewModels/FoundBagModels.cs`
+  - `Repositories/ICaseRecoveryRepository.cs`, `Services/CaseIntake.cs`, `Services/CaseRecoveryService.cs`, `Services/CaseRecoveryService.Fulfillment.cs`, `Services/CaseRules.cs`, `Services/CaseService.cs`, `Services/FoundBagService.cs`, `Services/GeminiBagImageAnalyzer.cs`, `Services/IBagImageAnalyzer.cs`, `Services/ICaseRecoveryService.cs`, `Services/IMatchingService.cs`
+  - `Views/Cases/_CaseDetails.cshtml`, `Views/Cases/_CaseRecovery.cshtml`, `Views/FoundBags/Details.cshtml`, `Views/FoundBags/Edit.cshtml`, `wwwroot/js/staff-live.js`, `Program.cs`, `appsettings.json`
+  - Progress files are `docs/progress/BAGTRACE.md` and `docs/progress/log/bagtrace.md`. Local harness and run data are ignored under `artifacts/bagtrace-m4/`.
+- **Build and migration.** `dotnet build BaggageRecovery.sln -c Release --no-restore` passed with zero warnings and errors. `dotnet ef migrations has-pending-model-changes --configuration Release --no-build -p src/BagTrace/BagTrace.Web` reported no changes. `artifacts/bagtrace-m4/run.ps1 -Schema -Flow -Gemini` applied M3 to `BagTraceM4Accept_20261129`, inserted the `M3-KEEP` fixture, applied M4 and confirmed all four migration records, the quote table and the retained fixture. The migration adds quote history, a verification-to-candidate link, reviewer attribution, two filtered unique indexes for active reservations and one delivery per case.
+- **BT-10.** The credential loaded into `Gemini__ApiKey` for BagTrace host execution. The Gemini model list returned HTTP 200 and advertised `generateContent` for the configured `gemini-3.5-flash-lite`. One genuine request from the Found Bags screen analyzed an uploaded PNG of a fictional suitcase and returned structured suggestions. The saved record still showed its original colour after the preview. The separate `-Flow` run used an empty credential and rendered the manual edit fallback. The controlled `RecoveryChecks.csproj` harness passed structured request and response, malformed JSON, invalid type, oversized text, control characters, rate-limit, unauthorized, outage, transport and timeout checks.
+- **BT-11.** The controlled harness asserted normalization, exact tag 100, partial attributes, no points for a missing brand, the inclusive UTC date boundary, no substring route credit, zero scores and unavailable-bag exclusion. The browser showed the weighted reasons and two concurrent staff submissions reserved the same bag only once. The repository names a date window without specifying its length. The implementation uses a configurable seven UTC calendar days in either direction, whole origin/destination or flight tokens, and trimmed case-insensitive attribute comparisons.
+- **BT-12 and IC-2.** `artifacts/bagtrace-m4/run.ps1 -Flow` ran both actual Release hosts at loopback ports 5702 and 5701 with separate SQL databases, upload paths, key rings and RabbitMQ vhost `bagtrace-m4-acceptance-20261129`. Logged in through each app, booked a fictional flight, checked in three bags, and reported them lost. Selected a candidate, replaced an unanswered question, rejected a stale answer and verified that a fresh message ID could not overwrite the current answer. Chrome observed the question, answer and Verified status on already-open pages. Rejected a separate passenger answer, returned the case to Searching, reselected the bag and verified a new round. A forced SQL constraint failure left the round, case history and outbox unchanged and emitted no StaffHub update.
+- **BT-13, BT-14, BT-08 and IC-3.** Tested quote amount, precision and currency, duplicate quote, pickup after quote and dispatch before payment. Submitted real FakePay through SkyBook, replayed the payment under its original and fresh message IDs and observed a single paid delivery. Mismatched amount, other case, unknown quote and payment time before quote were acknowledged without advancing the case. Staff dispatched, delivered and closed the case, and SkyBook showed courier and delivered resolution. On a separate verified case, ReadyForPickup synchronized to SkyBook, quoting was refused, and staff confirmed pickup and closed the case without a delivery record. Duplicate collection and invalid dispatch/delivery transitions were refused.
+- **Regression and security.** An actual passenger cancellation released the reserved bag and blocked further recovery actions. Anonymous photo and recovery POST access was denied. Missing antiforgery returned 400. Staff and Manager completed their permitted actions. The focused `-Probes` run checked candidate rejection and replay, manual registry edit/delete, Staff Diagnostics denial and anonymous case denial. Synthetic data and app outputs stayed in isolated stores. No existing database, broker queue or Docker volume was removed or reset.
+- **Defense notes.**
+  - The tag short circuit and five published score components give staff a reproducible ranking. SQL case and bag locks plus filtered indexes enforce exclusivity across sessions.
+  - A round ID identifies the latest question for one candidate. The inbox stores the answer, and a fresh staff action is required to verify ownership.
+  - Quotes have separate history from paid delivery. Only an expired quote can be renewed, and payment is validated against the quote applicable at FakePay completion time.
+  - Case history and outbox events save in the same transaction. The shared inbox commits handlers and deduplicates transport IDs, while post-commit StaffHub signals refresh authorized views.
+- **Open work.** IC-2 and IC-3 acceptance passed locally. The shared tracker remains with its owners. IC-4 is now runnable and remains deferred to final integration. M5 is next and was not started.
+
 ## 2026-11-29 · BT-04 and SH-12 · Docker persistence
 
 - **Branch and base.** `shared/bagtrace-docker-persistence` from clean `dev` at `4497050ab5377e328608858ced339b3e96e732f1`.

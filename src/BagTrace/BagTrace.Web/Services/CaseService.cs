@@ -10,7 +10,7 @@ using BagTrace.Web.Repositories;
 
 namespace BagTrace.Web.Services;
 
-public class CaseService(ICaseRepository cases, IOutbox outbox, IUnitOfWork work, IStaffCaseUpdates updates) : ICaseService
+public class CaseService(ICaseRepository cases, IOutbox outbox, IUnitOfWork work, IStaffCaseUpdates updates, ICaseRecoveryService recovery) : ICaseService
 {
     public Task<IReadOnlyList<CaseSummary>> SearchAsync(CaseSearch search, CancellationToken cancellationToken)
         => cases.SearchAsync(search, cancellationToken);
@@ -28,7 +28,7 @@ public class CaseService(ICaseRepository cases, IOutbox outbox, IUnitOfWork work
         var onManifest = await cases.IsOnManifestAsync(item.TagNumber, cancellationToken);
         return new CaseDetails(summary, item.PassengerEmail, item.PassengerPhone, item.FlightDateUtc, item.BagType,
             item.Color, item.Brand, item.Description, item.LastSeenLocation, item.ClosedAtUtc, onManifest, history,
-            CaseRules.StaffTransitions(item.Status));
+            CaseRules.StaffTransitions(item.Status), await recovery.ReadAsync(item, cancellationToken));
     }
 
     public Task<StaffDashboard> ReadDashboardAsync(CancellationToken cancellationToken)
@@ -48,22 +48,30 @@ public class CaseService(ICaseRepository cases, IOutbox outbox, IUnitOfWork work
 
         var now = DateTime.UtcNow;
         var note = string.IsNullOrWhiteSpace(form.Note) ? null : form.Note.Trim();
-        item.Status = target;
-        item.UpdatedAtUtc = now;
+        if (target is LostReportStatus.Searching or LostReportStatus.Rejected)
+            await recovery.ReleaseAsync(item, cancellationToken);
         if (target == LostReportStatus.Rejected)
             item.ClosedAtUtc = now;
-
-        item.StatusHistory.Add(new CaseStatusHistory
-        {
-            Status = target, ChangedAtUtc = now, ChangedBy = actor, Note = note
-        });
-        outbox.Add(new LostReportStatusChanged
-        {
-            ReportId = reportId, CorrelationId = reportId, NewStatus = target, OccurredAtUtc = now, ChangedBy = actor, Note = note
-        });
+        RecordTransition(item, outbox, target, now, actor, note);
         updates.ChangedAfterCommit();
         await work.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return CaseStatusResult.Saved;
+    }
+
+    internal static void RecordTransition(LostCase item, IOutbox? outbox, LostReportStatus target,
+        DateTime now, string actor, string? note)
+    {
+        item.Status = target;
+        item.UpdatedAtUtc = now;
+        item.StatusHistory.Add(new CaseStatusHistory
+        {
+            Status = target, ChangedAtUtc = now, ChangedBy = actor, Note = note
+        });
+        outbox?.Add(new LostReportStatusChanged
+        {
+            ReportId = item.ReportId, CorrelationId = item.ReportId, NewStatus = target,
+            OccurredAtUtc = now, ChangedBy = actor, Note = note
+        });
     }
 }

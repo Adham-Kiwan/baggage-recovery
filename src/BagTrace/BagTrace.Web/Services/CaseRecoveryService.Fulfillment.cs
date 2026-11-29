@@ -1,0 +1,152 @@
+using BaggageRecovery.Contracts;
+using BaggageRecovery.Contracts.Events.FromBagTrace;
+using BaggageRecovery.Contracts.Events.FromSkyBook;
+using BagTrace.Web.Models.Entities;
+using BagTrace.Web.Models.ViewModels;
+
+namespace BagTrace.Web.Services;
+
+public sealed partial class CaseRecoveryService
+{
+    public Task<CaseStatusResult> QuoteAsync(Guid id, DeliveryQuoteForm form, string actor, CancellationToken ct) =>
+        ChangeAsync(id, async (item, now) =>
+        {
+            if (form.Amount is not { } amount || amount is <= 0 or > 1000 || decimal.Round(amount, 2) != amount ||
+                !ValidCurrency(form.Currency) || form.EstimatedDeliveryUtc is not { } estimate || estimate <= now ||
+                form.ExpiresAtUtc is { } expiry && (expiry <= now || expiry >= estimate))
+                return false;
+            var latest = (await recovery.QuotesAsync(item.Id, ct)).FirstOrDefault();
+            if (!CanQuote(item.Status, latest, now) || !await HasVerifiedBagAsync(item, ct))
+                return false;
+
+            var quote = new DeliveryQuote
+            {
+                Id = Guid.NewGuid(), LostCaseId = item.Id, Amount = amount, Currency = form.Currency.ToUpperInvariant(),
+                IssuedAtUtc = now, EstimatedDeliveryUtc = DateTime.SpecifyKind(estimate, DateTimeKind.Utc),
+                ExpiresAtUtc = form.ExpiresAtUtc is { } value ? DateTime.SpecifyKind(value, DateTimeKind.Utc) : null
+            };
+            recovery.Add(quote);
+            outbox.Add(new DeliveryQuoteIssued
+            {
+                ReportId = id, CorrelationId = id, QuoteId = quote.Id, Amount = amount, Currency = quote.Currency,
+                EstimatedDeliveryUtc = quote.EstimatedDeliveryUtc, ExpiresAtUtc = quote.ExpiresAtUtc, OccurredAtUtc = now
+            });
+            SetStatus(item, LostReportStatus.AwaitingPayment, now, actor, "Delivery quote issued");
+            return true;
+        }, ct);
+
+    public async Task PayAsync(DeliveryPaymentCompleted message, CancellationToken ct)
+    {
+        if (message.ReportId == Guid.Empty || message.QuoteId == Guid.Empty ||
+            !ValidText(message.TransactionId, 128) || !ValidText(message.DeliveryAddress, 500) ||
+            !ValidText(message.ContactPhone, 50) || !ValidCurrency(message.Currency))
+            return;
+
+        var item = await cases.FindForUpdateAsync(message.ReportId, ct);
+        if (item is null || item.Status is not (LostReportStatus.Verified or LostReportStatus.AwaitingPayment) ||
+            await recovery.DeliveryAsync(item.Id, ct) is not null)
+            return;
+
+        var quotes = await recovery.QuotesAsync(item.Id, ct);
+        var quote = quotes.FirstOrDefault(x => x.Id == message.QuoteId);
+        // Evaluate the quote in force when FakePay completed, even if its event arrived after expiry or renewal.
+        if (quote is null || quotes.FirstOrDefault(x => x.IssuedAtUtc <= message.OccurredAtUtc)?.Id != quote.Id ||
+            quote.ExpiresAtUtc <= message.OccurredAtUtc || quote.Amount != message.Amount ||
+            !string.Equals(quote.Currency, message.Currency, StringComparison.OrdinalIgnoreCase) ||
+            !await HasVerifiedBagAsync(item, ct) || await recovery.PaymentExistsAsync(message.TransactionId, ct))
+        {
+            logger.LogWarning("Payment event {MessageId} did not match an applicable quote for report {ReportId}",
+                message.MessageId, message.ReportId);
+            return;
+        }
+
+        var now = DateTime.UtcNow;
+        var delivery = new Delivery
+        {
+            Id = Guid.NewGuid(), LostCaseId = item.Id, QuoteId = quote.Id, TransactionId = message.TransactionId,
+            Address = message.DeliveryAddress.Trim(), ContactPhone = message.ContactPhone.Trim(),
+            Fee = quote.Amount, Currency = quote.Currency, EstimatedDeliveryUtc = quote.EstimatedDeliveryUtc,
+            QuoteExpiresAtUtc = quote.ExpiresAtUtc, PaidAtUtc = message.OccurredAtUtc, Status = DeliveryStatus.Scheduled
+        };
+        recovery.Add(delivery);
+        // SkyBook owns Paid. A scheduled update adds tracking without duplicating its payment timeline.
+        CaseService.RecordTransition(item, null, LostReportStatus.Paid, now, "SkyBook FakePay", "Delivery payment received");
+        PublishDelivery(item, delivery, now);
+        updates.ChangedAfterCommit();
+    }
+
+    public Task<CaseStatusResult> FulfillAsync(Guid id, FulfillmentForm form, string actor, CancellationToken ct) =>
+        ChangeAsync(id, async (item, now) =>
+        {
+            if (!await HasVerifiedBagAsync(item, ct))
+                return false;
+            var delivery = await recovery.DeliveryAsync(item.Id, ct);
+            switch (form.Operation)
+            {
+                case FulfillmentAction.PreparePickup when item.Status == LostReportStatus.Verified && delivery is null:
+                    SetStatus(item, LostReportStatus.ReadyForPickup, now, actor, "Verified bag ready at the airport desk");
+                    return true;
+                case FulfillmentAction.ConfirmPickup when item.Status == LostReportStatus.ReadyForPickup && delivery is null:
+                    return await CloseAsync(item, ReportResolution.PickedUp, now, actor, "Airport collection confirmed", ct);
+                case FulfillmentAction.Dispatch when item.Status == LostReportStatus.Paid &&
+                    delivery is { Status: DeliveryStatus.Scheduled, PaidAtUtc: not null } && ValidText(form.CourierName, 200):
+                    delivery.CourierName = form.CourierName!.Trim();
+                    delivery.Status = DeliveryStatus.Dispatched;
+                    PublishDelivery(item, delivery, now);
+                    SetStatus(item, LostReportStatus.OutForDelivery, now, actor);
+                    return true;
+                case FulfillmentAction.Deliver when item.Status == LostReportStatus.OutForDelivery &&
+                    delivery is { Status: DeliveryStatus.Dispatched, PaidAtUtc: not null }:
+                    delivery.Status = DeliveryStatus.Delivered;
+                    delivery.DeliveredAtUtc = now;
+                    PublishDelivery(item, delivery, now);
+                    SetStatus(item, LostReportStatus.Delivered, now, actor);
+                    return true;
+                case FulfillmentAction.CloseDelivery when item.Status == LostReportStatus.Delivered &&
+                    delivery is { Status: DeliveryStatus.Delivered, PaidAtUtc: not null }:
+                    return await CloseAsync(item, ReportResolution.Delivered, now, actor, "Delivery confirmed", ct);
+                default:
+                    return false;
+            }
+        }, ct);
+
+    private async Task<bool> HasVerifiedBagAsync(LostCase item, CancellationToken ct)
+    {
+        var active = await ActiveMatchAsync(item, ct);
+        var latest = (await recovery.RoundsAsync(item.Id, ct)).FirstOrDefault();
+        return active is not null && latest is { Status: VerificationStatus.Verified } && latest.MatchCandidateId == active.Id;
+    }
+
+    private async Task<bool> CloseAsync(LostCase item, ReportResolution resolution, DateTime now, string actor,
+        string note, CancellationToken ct)
+    {
+        var match = await ActiveMatchAsync(item, ct);
+        if (match is null || await recovery.LockBagAsync(match.FoundBagId, ct) is not { Status: FoundBagStatus.Matched } bag)
+            return false;
+
+        bag.Status = FoundBagStatus.Returned;
+        item.Resolution = resolution;
+        item.ClosedAtUtc = now;
+        // The closure event sets SkyBook to Closed and records the resolution.
+        CaseService.RecordTransition(item, null, LostReportStatus.Closed, now, actor, note);
+        outbox.Add(new LostReportClosed
+        {
+            ReportId = item.ReportId, CorrelationId = item.ReportId, Resolution = resolution, Note = note, OccurredAtUtc = now
+        });
+        return true;
+    }
+
+    private void PublishDelivery(LostCase item, Delivery delivery, DateTime now) =>
+        outbox.Add(new DeliveryStatusChanged
+        {
+            ReportId = item.ReportId, CorrelationId = item.ReportId, DeliveryId = delivery.Id,
+            Status = delivery.Status, CourierName = delivery.CourierName, OccurredAtUtc = now
+        });
+
+    private static bool CanQuote(LostReportStatus status, DeliveryQuote? latest, DateTime now) =>
+        status is LostReportStatus.Verified or LostReportStatus.AwaitingPayment &&
+        (latest is null || latest.ExpiresAtUtc <= now);
+
+    private static bool ValidCurrency(string? currency) => currency is { Length: 3 } && currency.All(char.IsAsciiLetter);
+    private static bool ValidText(string? value, int max) => value is not null && value.Length <= max && value.Trim().Length > 0;
+}

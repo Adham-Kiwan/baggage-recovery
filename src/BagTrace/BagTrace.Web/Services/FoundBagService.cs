@@ -1,3 +1,4 @@
+using System.Data;
 using BagTrace.Web.Data;
 using BagTrace.Web.Models.Entities;
 using BagTrace.Web.Models.ViewModels;
@@ -6,7 +7,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace BagTrace.Web.Services;
 
-public class FoundBagService(IFoundBagRepository bags, IUnitOfWork work, IBagPhotoStorage photos) : IFoundBagService
+public class FoundBagService(IFoundBagRepository bags, IUnitOfWork work, IBagPhotoStorage photos,
+    ICaseRecoveryRepository recovery) : IFoundBagService
 {
     public async Task<IReadOnlyList<FoundBagDetails>> ListAsync(FoundBagList filters, CancellationToken cancellationToken)
     {
@@ -35,7 +37,7 @@ public class FoundBagService(IFoundBagRepository bags, IUnitOfWork work, IBagPho
         var bag = await bags.FindAsync(id, cancellationToken);
         if (bag is null)
             return FoundBagChange.Missing;
-        if (!MatchesVersion(bag, form.Version))
+        if (bag.Status != FoundBagStatus.InStorage || !MatchesVersion(bag, form.Version))
             return FoundBagChange.Conflict;
 
         ApplyForm(bag, form);
@@ -52,16 +54,19 @@ public class FoundBagService(IFoundBagRepository bags, IUnitOfWork work, IBagPho
 
     public async Task<FoundBagChange> DeleteAsync(Guid id, string? version, CancellationToken cancellationToken)
     {
-        var bag = await bags.FindAsync(id, cancellationToken);
+        await using var transaction = await work.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken);
+        var bag = await recovery.LockBagAsync(id, cancellationToken);
         if (bag is null)
             return FoundBagChange.Missing;
-        if (!MatchesVersion(bag, version))
+        if (bag.Status != FoundBagStatus.InStorage || !MatchesVersion(bag, version) ||
+            await recovery.HasMatchHistoryAsync(id, cancellationToken))
             return FoundBagChange.Conflict;
 
         bags.Remove(bag);
         try
         {
-            await work.SaveChangesAsync();
+            await work.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
         }
         catch (DbUpdateConcurrencyException)
         {

@@ -21,5 +21,5 @@ public static class CaseRules
     // SkyBook emits cancellation only when its own report can be cancelled. An in-flight
     // rejection can already exist locally while SkyBook has accepted the withdrawal.
     public static bool CanAcceptCancellation(LostReportStatus current) => CanEdit(current)
-        || current is LostReportStatus.Verified or LostReportStatus.AwaitingPayment or LostReportStatus.Rejected;
+        || current is LostReportStatus.Verified or LostReportStatus.AwaitingPayment or LostReportStatus.ReadyForPickup or LostReportStatus.Rejected;
 }

@@ -1,3 +1,4 @@
+using BagTrace.Web.Models.Entities;
 using BagTrace.Web.Models.ViewModels;
 using BagTrace.Web.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -6,7 +7,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace BagTrace.Web.Controllers;
 
 [Authorize(Roles = "Admin,Manager,Staff")]
-public class FoundBagsController(IFoundBagService bags) : Controller
+public class FoundBagsController(IFoundBagService bags, IBagImageAnalyzer analyzer) : Controller
 {
     public async Task<IActionResult> Index([FromQuery] FoundBagList filters, CancellationToken cancellationToken)
     {
@@ -48,13 +49,47 @@ public class FoundBagsController(IFoundBagService bags) : Controller
         if (bag is null)
             return NotFound();
 
-        return View(new FoundBagForm
-        {
-            Location = bag.Location, FoundAtUtc = bag.FoundAtUtc, BagType = bag.BagType,
-            Color = bag.Color, Brand = bag.Brand, TagNumber = bag.TagNumber, Marks = bag.Marks,
-            Version = bag.Version, CurrentBag = bag
-        });
+        return View(BuildEditForm(bag));
     }
+
+    [HttpPost, ValidateAntiForgeryToken, ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> Analyze(Guid id, string? version, bool photoReviewed, CancellationToken ct)
+    {
+        var bag = await bags.FindAsync(id, ct);
+        if (bag is null)
+            return NotFound();
+        if (!photoReviewed || version != bag.Version || bag.Status != FoundBagStatus.InStorage)
+        {
+            TempData["Message"] = "Review the current photo for passenger information before requesting analysis.";
+            return RedirectToAction(nameof(Details), new { id });
+        }
+
+        var form = BuildEditForm(bag);
+        var photo = await bags.OpenPhotoAsync(id, ct);
+        if (photo is not null)
+        {
+            await using var stream = photo.Content;
+            if (await analyzer.AnalyzeAsync(photo, ct) is { } suggestion)
+            {
+                form.BagType = suggestion.BagType ?? form.BagType;
+                form.Color = suggestion.Color ?? form.Color;
+                form.Brand = suggestion.Brand ?? form.Brand;
+                form.Marks = suggestion.Marks ?? form.Marks;
+                form.SuggestionConfidence = suggestion.Confidence;
+            }
+        }
+
+        if (form.SuggestionConfidence is null)
+            ViewData["AnalysisMessage"] = "Photo analysis is unavailable. You can enter the bag details manually.";
+        return View(nameof(Edit), form);
+    }
+
+    private static FoundBagForm BuildEditForm(FoundBagDetails bag) => new()
+    {
+        Location = bag.Location, FoundAtUtc = bag.FoundAtUtc, BagType = bag.BagType,
+        Color = bag.Color, Brand = bag.Brand, TagNumber = bag.TagNumber, Marks = bag.Marks,
+        Version = bag.Version, CurrentBag = bag
+    };
 
     [HttpPost, ValidateAntiForgeryToken, RequestSizeLimit(LocalBagPhotoStorage.MaxRequestBytes)]
     public async Task<IActionResult> Edit(Guid id, FoundBagForm form, CancellationToken cancellationToken)

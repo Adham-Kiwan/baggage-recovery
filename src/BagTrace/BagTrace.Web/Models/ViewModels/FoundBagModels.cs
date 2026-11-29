@@ -34,6 +34,9 @@ public class FoundBagForm
 
     [BindNever]
     public FoundBagDetails? CurrentBag { get; set; }
+
+    [BindNever]
+    public decimal? SuggestionConfidence { get; set; }
 }
 
 public record FoundBagDetails(
