@@ -4,6 +4,9 @@ using BaggageRecovery.Messaging;
 using BagTrace.Web.Data;
 using BagTrace.Web.Messaging.Handlers;
 using BagTrace.Web.Models;
+using BagTrace.Web.Repositories;
+using BagTrace.Web.Security;
+using BagTrace.Web.Services;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -29,11 +32,39 @@ builder.Services.AddDefaultIdentity<ApplicationUser>(options =>
     {
         options.SignIn.RequireConfirmedAccount = false;
         options.Password.RequiredLength = 8;
+        options.User.RequireUniqueEmail = true;
     })
     .AddRoles<IdentityRole>()
-    .AddEntityFrameworkStores<ApplicationDbContext>();
+    .AddEntityFrameworkStores<ApplicationDbContext>()
+    .AddSignInManager<StaffSignInManager>();
+
+builder.Services.ConfigureApplicationCookie(options =>
+{
+    options.Events.OnValidatePrincipal = async context =>
+    {
+        // Check the current stamp and activation flag on every authenticated request.
+        var signIn = context.HttpContext.RequestServices.GetRequiredService<SignInManager<ApplicationUser>>();
+        if (await signIn.ValidateSecurityStampAsync(context.Principal) is not { IsActive: true })
+        {
+            context.RejectPrincipal();
+            await signIn.SignOutAsync();
+        }
+    };
+});
+
+builder.Services.AddRazorPages(options =>
+{
+    foreach (var page in new[] { "/Account/Register", "/Account/RegisterConfirmation" })
+        options.Conventions.AddAreaPageRouteModelConvention("Identity", page, model => model.Selectors.Clear());
+});
 
 builder.Services.AddControllersWithViews();
+builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
+builder.Services.AddScoped(typeof(IRepository<>), typeof(Repository<>));
+builder.Services.AddScoped<IFoundBagRepository, FoundBagRepository>();
+builder.Services.AddScoped<IFoundBagService, FoundBagService>();
+builder.Services.AddScoped<IBagPhotoStorage, LocalBagPhotoStorage>();
+builder.Services.AddScoped<IStaffAccountService, StaffAccountService>();
 
 // ---- RabbitMQ messaging: outbox publisher + inbox consumer (BackgroundServices) ----
 builder.Services.AddRabbitMqMessaging<ApplicationDbContext>(builder.Configuration)
@@ -44,7 +75,7 @@ builder.Services.AddHealthChecks().AddDbContextCheck<ApplicationDbContext>("data
 
 var app = builder.Build();
 
-await DbInitializer.InitializeAsync(app.Services);
+await DbInitializer.InitializeAsync(app.Services, app.Environment.IsDevelopment());
 
 if (app.Environment.IsDevelopment())
 {

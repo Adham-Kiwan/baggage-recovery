@@ -1,0 +1,15 @@
+@model StaffEditForm
+@{
+    ViewData["Title"] = "Edit staff account";
+}
+<h1 class="h2 mb-4">Edit staff account</h1>
+<form method="post" asp-action="Edit" asp-route-id="@ViewContext.RouteData.Values["id"]" class="card edit-card">
+    <div class="card-body p-4">
+        <partial name="_Fields" />
+        <button type="submit" class="btn btn-primary">Save changes</button>
+        <a asp-action="Index" class="btn btn-outline-light">Cancel</a>
+    </div>
+</form>
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

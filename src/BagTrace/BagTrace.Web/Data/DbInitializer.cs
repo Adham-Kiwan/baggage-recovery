@@ -1,3 +1,4 @@
+using System.Data;
 using BagTrace.Web.Models;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -9,7 +10,7 @@ public static class DbInitializer
 {
     public static readonly string[] Roles = ["Admin", "Manager", "Staff"];
 
-    public static async Task InitializeAsync(IServiceProvider services)
+    public static async Task InitializeAsync(IServiceProvider services, bool seedDemo)
     {
         using var scope = services.CreateScope();
         var sp = scope.ServiceProvider;
@@ -31,25 +32,39 @@ public static class DbInitializer
             }
         }
 
+        await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
         var roleManager = sp.GetRequiredService<RoleManager<IdentityRole>>();
         foreach (var role in Roles)
             if (!await roleManager.RoleExistsAsync(role))
-                await roleManager.CreateAsync(new IdentityRole(role));
+                EnsureSuccess(await roleManager.CreateAsync(new IdentityRole(role)), role);
 
         var config = sp.GetRequiredService<IConfiguration>();
-        var email = config["Seed:AdminEmail"];
-        var password = config["Seed:AdminPassword"];
-        if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password)) return;
-
         var userManager = sp.GetRequiredService<UserManager<ApplicationUser>>();
-        if (await userManager.FindByEmailAsync(email) is null)
+        await SeedAccountAsync(userManager, config["Seed:AdminEmail"], config["Seed:AdminPassword"], "Admin", "BagTrace Administrator");
+        if (seedDemo)
         {
-            var admin = new ApplicationUser { UserName = email, Email = email, EmailConfirmed = true, FullName = "BagTrace Administrator" };
-            var result = await userManager.CreateAsync(admin, password);
-            if (result.Succeeded)
-                await userManager.AddToRoleAsync(admin, "Admin");
-            else
-                logger.LogError("Admin seed failed: {Errors}", string.Join("; ", result.Errors.Select(e => e.Description)));
+            await SeedAccountAsync(userManager, "manager@bagtrace.local", config["Seed:DemoManagerPassword"], "Manager", "BagTrace Manager");
+            await SeedAccountAsync(userManager, "staff@bagtrace.local", config["Seed:DemoStaffPassword"], "Staff", "BagTrace Staff");
+            await DemoDataSeeder.SeedFoundBagsAsync(db);
         }
+
+        await transaction.CommitAsync();
+    }
+
+    private static async Task SeedAccountAsync(
+        UserManager<ApplicationUser> users, string? email, string? password, string role, string fullName)
+    {
+        if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password) || await users.FindByEmailAsync(email) != null)
+            return;
+
+        var user = new ApplicationUser { UserName = email, Email = email, EmailConfirmed = true, FullName = fullName };
+        EnsureSuccess(await users.CreateAsync(user, password), role);
+        EnsureSuccess(await users.AddToRoleAsync(user, role), role);
+    }
+
+    private static void EnsureSuccess(IdentityResult result, string role)
+    {
+        if (!result.Succeeded)
+            throw new InvalidOperationException($"Could not seed {role}: {string.Join(", ", result.Errors.Select(error => error.Code))}");
     }
 }

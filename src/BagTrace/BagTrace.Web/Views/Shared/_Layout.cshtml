@@ -1,57 +1,73 @@
-﻿<!DOCTYPE html>
-<html lang="en">
+@{
+    var signedIn = User.Identity?.IsAuthenticated == true;
+    var controller = ViewContext.RouteData.Values["controller"] as string;
+    var section = controller == "Home" ? ViewContext.RouteData.Values["action"] as string : controller;
+    var admin = User.IsInRole("Admin");
+    var manager = User.IsInRole("Manager");
+    var operational = admin || manager || User.IsInRole("Staff");
+    var navItems = new List<(string Label, string Controller, string Action, string Section)>
+    {
+        ("Dashboard", "Home", "Index", "Index"),
+        ("Cases", "Home", "Cases", "Cases"),
+        ("Found bags", "FoundBags", "Index", "FoundBags")
+    };
+    if (admin || manager)
+        navItems.Add(("Reports", "Home", "Reports", "Reports"));
+    if (admin)
+    {
+        navItems.Add(("Staff", "Staff", "Index", "Staff"));
+        navItems.Add(("Diagnostics", "Diagnostics", "Index", "Diagnostics"));
+    }
+}
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="dark">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>@ViewData["Title"] - BagTrace</title>
-    <script type="importmap"></script>
+    <title>@ViewData["Title"] · BagTrace</title>
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
-    <link rel="stylesheet" href="~/BagTrace.Web.styles.css" asp-append-version="true" />
 </head>
 <body>
-    <header>
-        <nav class="navbar navbar-expand-sm navbar-toggleable-sm navbar-dark app-navbar box-shadow mb-3">
-            <div class="container-fluid">
-                <a class="navbar-brand" asp-area="" asp-controller="Home" asp-action="Index">BagTrace</a>
-                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target=".navbar-collapse" aria-controls="navbarSupportedContent"
-                        aria-expanded="false" aria-label="Toggle navigation">
+    <a class="visually-hidden-focusable skip-link" href="#main-content">Skip to content</a>
+    <header class="ops-topbar navbar py-3">
+        <div class="container-fluid px-3 px-md-4 gap-2">
+            <a class="navbar-brand me-auto" asp-area="" asp-controller="Home" asp-action="Index">BagTrace</a>
+            @if (signedIn)
+            {
+                <partial name="_LoginPartial" />
+            }
+            @if (operational)
+            {
+                <button type="button" class="navbar-toggler d-lg-none" data-bs-toggle="collapse" data-bs-target="#ops-nav"
+                        aria-controls="ops-nav" aria-expanded="false" aria-label="Toggle operations navigation">
                     <span class="navbar-toggler-icon"></span>
                 </button>
-                <div class="navbar-collapse collapse d-sm-inline-flex justify-content-between">
-                    <ul class="navbar-nav flex-grow-1">
-                        <li class="nav-item">
-                            <a class="nav-link text-light" asp-area="" asp-controller="Home" asp-action="Index">Home</a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link text-light" asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a>
-                        </li>
-                        @if (User.IsInRole("Admin"))
-                        {
-                            <li class="nav-item">
-                                <a class="nav-link text-light" asp-area="" asp-controller="Diagnostics" asp-action="Index">Diagnostics</a>
-                            </li>
-                        }
-                    </ul>
-                    <partial name="_LoginPartial" />
-                </div>
-            </div>
-        </nav>
+            }
+        </div>
     </header>
-    <div class="container">
-        <main role="main" class="pb-3">
+    <div class="@(operational ? "ops-layout" : "")">
+        @if (operational)
+        {
+            <nav id="ops-nav" class="ops-nav collapse d-lg-block" aria-label="Operations">
+                <ul class="nav nav-pills flex-column gap-1">
+                    @foreach (var item in navItems)
+                    {
+                        var active = section == item.Section;
+                        <li class="nav-item">
+                            <a class="nav-link @(active ? "active" : "")" aria-current="@(active ? "page" : null)"
+                               asp-area="" asp-controller="@item.Controller" asp-action="@item.Action">@item.Label</a>
+                        </li>
+                    }
+                </ul>
+            </nav>
+        }
+        <main id="main-content" class="ops-content container-fluid p-3 p-md-4 p-xl-5">
             @RenderBody()
         </main>
     </div>
-
-    <footer class="border-top footer text-muted">
-        <div class="container">
-            &copy; 2026 - BagTrace - <a asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a>
-        </div>
-    </footer>
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="~/js/site.js" asp-append-version="true"></script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

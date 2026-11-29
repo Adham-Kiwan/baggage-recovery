@@ -1,0 +1,43 @@
+@model FoundBagDetails
+@{
+    ViewData["Title"] = "Found bag details";
+}
+<a asp-action="Index" class="d-inline-block mb-3">← Found bags</a>
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+        <h1 class="h2 mb-2">Found bag details</h1>
+        <span class="text-body-secondary text-break">@Model.Reference</span>
+    </div>
+    <div class="d-flex gap-2">
+        <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-primary">Edit</a>
+        <a asp-action="Delete" asp-route-id="@Model.Id" class="btn btn-outline-danger">Delete</a>
+    </div>
+</div>
+<partial name="_OperationMessage" />
+<div class="row g-3">
+    <div class="col-lg-7">
+        <div class="card h-100">
+            <dl class="card-body row mb-0 p-4">
+                <dt class="col-sm-5">Status</dt><dd class="col-sm-7">@Html.DisplayFor(m => m.Status)</dd>
+                <dt class="col-sm-5">Found location</dt><dd class="col-sm-7">@Model.Location</dd>
+                <dt class="col-sm-5">Found (UTC)</dt><dd class="col-sm-7">@Model.FoundAtUtc.ToString("yyyy-MM-dd HH:mm")</dd>
+                <dt class="col-sm-5">Bag type</dt><dd class="col-sm-7">@Html.DisplayFor(m => m.BagType)</dd>
+                <dt class="col-sm-5">Color</dt><dd class="col-sm-7">@Model.Color</dd>
+                <dt class="col-sm-5">Brand</dt><dd class="col-sm-7">@(Model.Brand ?? "—")</dd>
+                <dt class="col-sm-5">Readable tag</dt><dd class="col-sm-7">@(Model.TagNumber ?? "—")</dd>
+                <dt class="col-sm-5">Distinguishing marks</dt><dd class="col-sm-7 text-break">@(Model.Marks ?? "—")</dd>
+            </dl>
+        </div>
+    </div>
+    @if (Model.HasPhoto)
+    {
+        <div class="col-lg-5">
+            <div class="card h-100">
+                <div class="card-body p-4">
+                    <h2 class="h5">Bag photo</h2>
+                    <img class="img-fluid rounded" src="@Url.Action("Photo", new { id = Model.Id })" alt="Found baggage @Model.Reference" />
+                </div>
+            </div>
+        </div>
+    }
+</div>
