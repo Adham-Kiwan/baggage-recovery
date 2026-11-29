@@ -22,6 +22,8 @@ public class LostCase
     public LostReportStatus Status { get; set; } = LostReportStatus.Received;
     public DateTime CreatedAtUtc { get; set; }
     public DateTime UpdatedAtUtc { get; set; }
+    public DateTime? ReportedAtUtc { get; set; }
+    public DateTime? PassengerDetailsAtUtc { get; set; }
     public DateTime? ClosedAtUtc { get; set; }
     public ReportResolution? Resolution { get; set; }
     public ICollection<CaseStatusHistory> StatusHistory { get; } = [];

@@ -2,7 +2,7 @@
 
 Owner: Hassan Kleit. Only BagTrace sessions edit this file. Format: see `docs/progress/README.md`.
 
-**Current milestone: M2 (Core CRUD)**
+**Current milestone: M3 (Lost-bag workflow)**
 
 ## M2 · Core CRUD
 - [x] **BT-01** Domain model + repository/service skeleton · deps: none
@@ -27,16 +27,20 @@ Owner: Hassan Kleit. Only BagTrace sessions edit this file. Format: see `docs/pr
   - Notes (2026-11-29): Two Development starts kept one account per demo role and one row for each of FB-001 through FB-003. Production seeded only the configured bootstrap Admin. Expected bags, cases and messaging tables stayed empty on the fresh test database.
 
 ## M3 · Lost-bag workflow
-- [ ] **BT-06** Consume `BagCheckedIn` → expected-bag manifest · deps: BT-01
+- [x] **BT-06** Consume `BagCheckedIn` → expected-bag manifest · deps: BT-01
   - Accept: the handler upserts `ExpectedBag` by TagNumber; a manifest page with search by tag/flight; tested via the RabbitMQ UI.
-- [ ] **BT-07** Consume `LostBagReported` / `LostBagReportUpdated` / `LostBagReportCancelled` · deps: BT-01, SH-10
+  - Notes (2026-11-29). Real SkyBook check-ins and a RabbitMQ browser Publish message fixture appeared in the manifest. Verified tag/flight search, unchanged BagId, transport and business duplicates, and stale check-in protection.
+- [x] **BT-07** Consume `LostBagReported` / `LostBagReportUpdated` / `LostBagReportCancelled` · deps: BT-01, SH-10
   - Accept: creates/updates `LostCase` (idempotent by ReportId); on creation automatically publishes
     `LostReportStatusChanged(Received)`; cancel closes the case.
-- [ ] **BT-08** Case list & detail + status changes → `LostReportStatusChanged` · deps: BT-07
+  - Notes (2026-11-29). Verified real creation, edit, cancellation and offline delivery. Simulated early edits and withdrawals, stale events and a report arriving before its manifest. A withdrawal already known at creation suppresses Received.
+- [~] (2026-11-29) **BT-08** Case list & detail + status changes → `LostReportStatusChanged` · deps: BT-07
   - Accept: filterable case list (status, flight, date); detail page with passenger/bag info, history, and allowed status transitions
     (Searching, PotentialMatch, ReadyForPickup, Rejected); each change publishes the message with ChangedBy.
-- [ ] **BT-09** SignalR `StaffHub` live dashboard · deps: BT-07, BT-02
+  - Notes (2026-11-29). Verified filters, details, history, authorization, and Searching, PotentialMatch and Rejected round trips. ReadyForPickup is deferred to BT-13 after BT-12 verification. A direct M3 attempt returned 422.
+- [x] **BT-09** SignalR `StaffHub` live dashboard · deps: BT-07, BT-02
   - Accept: a new lost report shows a live toast + increments the KPI card + prepends to the case list without reload.
+  - Notes (2026-11-29). Chrome observed the toast, KPI and first row update in the same document. Later status changes also refreshed live. A forced SQL rollback produced no StaffHub update.
 
 ## M4 · AI, matching, verification, delivery
 - [ ] **BT-10** Gemini photo analysis (`IBagImageAnalyzer`) · deps: BT-04

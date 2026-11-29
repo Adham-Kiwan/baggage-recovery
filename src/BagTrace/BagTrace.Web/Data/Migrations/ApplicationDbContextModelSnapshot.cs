@@ -223,6 +223,9 @@ namespace BagTrace.Web.Data.Migrations
                         .HasMaxLength(16)
                         .HasColumnType("nvarchar(16)");
 
+                    b.Property<DateTime?>("LastCheckInAtUtc")
+                        .HasColumnType("datetime2");
+
                     b.Property<string>("Origin")
                         .IsRequired()
                         .HasMaxLength(3)
@@ -365,6 +368,9 @@ namespace BagTrace.Web.Data.Migrations
                         .HasMaxLength(3)
                         .HasColumnType("nvarchar(3)");
 
+                    b.Property<DateTime?>("PassengerDetailsAtUtc")
+                        .HasColumnType("datetime2");
+
                     b.Property<string>("PassengerEmail")
                         .IsRequired()
                         .HasMaxLength(256)
@@ -381,6 +387,9 @@ namespace BagTrace.Web.Data.Migrations
 
                     b.Property<Guid>("ReportId")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("ReportedAtUtc")
+                        .HasColumnType("datetime2");
 
                     b.Property<int?>("Resolution")
                         .HasColumnType("int");
@@ -442,6 +451,44 @@ namespace BagTrace.Web.Data.Migrations
                         {
                             t.HasCheckConstraint("CK_MatchCandidates_Score", "[Score] BETWEEN 0 AND 100");
                         });
+                });
+
+            modelBuilder.Entity("BagTrace.Web.Models.Entities.PendingReportChange", b =>
+                {
+                    b.Property<Guid>("ReportId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("BagType")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Brand")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("CancellationReason")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("CancelledAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Color")
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<string>("Description")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("EditedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("LastSeenLocation")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.HasKey("ReportId");
+
+                    b.ToTable("PendingReportChanges");
                 });
 
             modelBuilder.Entity("BagTrace.Web.Models.Entities.Verification", b =>

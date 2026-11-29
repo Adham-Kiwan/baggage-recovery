@@ -17,6 +17,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<InboxMessage> InboxMessages => Set<InboxMessage>();
     public DbSet<MessageLog> MessageLogs => Set<MessageLog>();
     public DbSet<LostCase> LostCases => Set<LostCase>();
+    public DbSet<PendingReportChange> PendingReportChanges => Set<PendingReportChange>();
     public DbSet<CaseStatusHistory> CaseStatusHistories => Set<CaseStatusHistory>();
     public DbSet<ExpectedBag> ExpectedBags => Set<ExpectedBag>();
     public DbSet<FoundBag> FoundBags => Set<FoundBag>();

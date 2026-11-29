@@ -1,7 +1,9 @@
 using System.Text.Json;
 using BaggageRecovery.Contracts.Events.Diagnostics;
+using BaggageRecovery.Contracts.Events.FromSkyBook;
 using BaggageRecovery.Messaging;
 using BagTrace.Web.Data;
+using BagTrace.Web.Hubs;
 using BagTrace.Web.Messaging.Handlers;
 using BagTrace.Web.Models;
 using BagTrace.Web.Repositories;
@@ -24,7 +26,10 @@ builder.Host.UseSerilog((context, logger) => logger
 // ---- Database (BagTraceDb, owned by BagTrace only) ----
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
     ?? throw new InvalidOperationException("Connection string 'DefaultConnection' not found.");
-builder.Services.AddDbContext<ApplicationDbContext>(options => options.UseSqlServer(connectionString));
+builder.Services.AddScoped<StaffCaseUpdates>();
+builder.Services.AddScoped<IStaffCaseUpdates>(services => services.GetRequiredService<StaffCaseUpdates>());
+builder.Services.AddDbContext<ApplicationDbContext>((services, options) => options.UseSqlServer(connectionString)
+    .AddInterceptors(services.GetRequiredService<StaffCaseUpdates>()));
 builder.Services.AddDatabaseDeveloperPageExceptionFilter();
 
 // ---- Identity with roles ----
@@ -59,16 +64,26 @@ builder.Services.AddRazorPages(options =>
 });
 
 builder.Services.AddControllersWithViews();
+builder.Services.AddSignalR();
 builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
 builder.Services.AddScoped(typeof(IRepository<>), typeof(Repository<>));
 builder.Services.AddScoped<IFoundBagRepository, FoundBagRepository>();
 builder.Services.AddScoped<IFoundBagService, FoundBagService>();
 builder.Services.AddScoped<IBagPhotoStorage, LocalBagPhotoStorage>();
 builder.Services.AddScoped<IStaffAccountService, StaffAccountService>();
+builder.Services.AddScoped<IManifestRepository, ManifestRepository>();
+builder.Services.AddScoped<IManifestService, ManifestService>();
+builder.Services.AddScoped<ICaseRepository, CaseRepository>();
+builder.Services.AddScoped<ICaseIntake, CaseIntake>();
+builder.Services.AddScoped<ICaseService, CaseService>();
 
 // ---- RabbitMQ messaging: outbox publisher + inbox consumer (BackgroundServices) ----
 builder.Services.AddRabbitMqMessaging<ApplicationDbContext>(builder.Configuration)
-    .AddHandler<PingRequested, PingRequestedHandler>();
+    .AddHandler<PingRequested, PingRequestedHandler>()
+    .AddHandler<BagCheckedIn, BagCheckedInHandler>()
+    .AddHandler<LostBagReported, LostBagReportedHandler>()
+    .AddHandler<LostBagReportUpdated, LostBagReportUpdatedHandler>()
+    .AddHandler<LostBagReportCancelled, LostBagReportCancelledHandler>();
 
 // ---- Health checks: database + RabbitMQ (rabbitmq check is added by AddRabbitMqMessaging) ----
 builder.Services.AddHealthChecks().AddDbContextCheck<ApplicationDbContext>("database");
@@ -114,5 +129,7 @@ app.MapControllerRoute(
 
 app.MapRazorPages()
    .WithStaticAssets();
+
+app.MapHub<StaffHub>(StaffHub.Path, options => options.CloseOnAuthenticationExpiration = true);
 
 app.Run();
