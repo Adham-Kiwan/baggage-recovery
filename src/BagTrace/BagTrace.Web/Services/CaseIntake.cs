@@ -8,7 +8,8 @@ using BagTrace.Web.Repositories;
 
 namespace BagTrace.Web.Services;
 
-public class CaseIntake(ICaseRepository cases, IOutbox outbox, IStaffCaseUpdates updates, ILogger<CaseIntake> logger) : ICaseIntake
+public class CaseIntake(ICaseRepository cases, IOutbox outbox, IStaffCaseUpdates updates, ILogger<CaseIntake> logger,
+    ICaseRecoveryService recovery) : ICaseIntake
 {
     public async Task ReceiveAsync(LostBagReported message, CancellationToken cancellationToken)
     {
@@ -105,6 +106,7 @@ public class CaseIntake(ICaseRepository cases, IOutbox outbox, IStaffCaseUpdates
             if (!CaseRules.CanAcceptCancellation(item.Status) || item.ReportedAtUtc > message.OccurredAtUtc)
                 return;
 
+            await recovery.ReleaseAsync(item, cancellationToken);
             CloseAsCancelled(item, DateTime.UtcNow, message.Reason);
             updates.ChangedAfterCommit();
             return;

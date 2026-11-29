@@ -4,7 +4,8 @@ public enum VerificationStatus
 {
     Pending,
     Verified,
-    Failed
+    Failed,
+    Superseded
 }
 
 public class Verification
@@ -17,4 +18,6 @@ public class Verification
     public DateTime RequestedAtUtc { get; set; }
     public DateTime? AnsweredAtUtc { get; set; }
     public DateTime? ReviewedAtUtc { get; set; }
+    public string? ReviewedBy { get; set; }
+    public Guid? MatchCandidateId { get; set; }
 }

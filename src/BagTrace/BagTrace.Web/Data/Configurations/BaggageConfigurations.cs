@@ -84,6 +84,8 @@ internal sealed class MatchCandidateConfiguration : IEntityTypeConfiguration<Mat
     {
         builder.HasIndex(x => new { x.LostCaseId, x.FoundBagId }).IsUnique();
         builder.HasOne<LostCase>().WithMany().HasForeignKey(x => x.LostCaseId);
+        builder.HasIndex(x => x.FoundBagId).IsUnique().HasFilter("[Decision] = 1");
+        builder.HasIndex(x => x.LostCaseId).IsUnique().HasFilter("[Decision] = 1");
         builder.HasOne<FoundBag>().WithMany().HasForeignKey(x => x.FoundBagId).OnDelete(DeleteBehavior.Restrict);
         builder.ToTable(table => table.HasCheckConstraint("CK_MatchCandidates_Score", "[Score] BETWEEN 0 AND 100"));
     }
@@ -95,6 +97,19 @@ internal sealed class VerificationConfiguration : IEntityTypeConfiguration<Verif
     {
         builder.HasOne<LostCase>().WithMany().HasForeignKey(x => x.LostCaseId);
         builder.HasIndex(x => new { x.LostCaseId, x.RequestedAtUtc });
+        builder.Property(x => x.ReviewedBy).HasMaxLength(256);
+        builder.HasOne<MatchCandidate>().WithMany().HasForeignKey(x => x.MatchCandidateId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class DeliveryQuoteConfiguration : IEntityTypeConfiguration<DeliveryQuote>
+{
+    public void Configure(EntityTypeBuilder<DeliveryQuote> builder)
+    {
+        builder.HasOne<LostCase>().WithMany().HasForeignKey(x => x.LostCaseId);
+        builder.HasIndex(x => new { x.LostCaseId, x.IssuedAtUtc });
+        builder.Property(x => x.Amount).HasPrecision(18, 2);
+        builder.Property(x => x.Currency).HasMaxLength(3).IsUnicode(false);
     }
 }
 
@@ -104,6 +119,7 @@ internal sealed class DeliveryConfiguration : IEntityTypeConfiguration<Delivery>
     {
         builder.HasOne<LostCase>().WithMany().HasForeignKey(x => x.LostCaseId);
         builder.HasIndex(x => x.QuoteId).IsUnique();
+        builder.HasIndex(x => x.LostCaseId).IsUnique();
         builder.HasIndex(x => x.TransactionId).IsUnique();
         builder.Property(x => x.TransactionId).HasMaxLength(128);
         builder.Property(x => x.Address).HasMaxLength(500);

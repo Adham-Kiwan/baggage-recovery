@@ -2,7 +2,7 @@
 
 Owner: Hassan Kleit. Only BagTrace sessions edit this file. Format: see `docs/progress/README.md`.
 
-**Current milestone: M3 (Lost-bag workflow)**
+**Current milestone: M5 (Reporting & polish)**
 
 ## M2 · Core CRUD
 - [x] **BT-01** Domain model + repository/service skeleton · deps: none
@@ -34,33 +34,38 @@ Owner: Hassan Kleit. Only BagTrace sessions edit this file. Format: see `docs/pr
   - Accept: creates/updates `LostCase` (idempotent by ReportId); on creation automatically publishes
     `LostReportStatusChanged(Received)`; cancel closes the case.
   - Notes (2026-11-29). Verified real creation, edit, cancellation and offline delivery. Simulated early edits and withdrawals, stale events and a report arriving before its manifest. A withdrawal already known at creation suppresses Received.
-- [~] (2026-11-29) **BT-08** Case list & detail + status changes → `LostReportStatusChanged` · deps: BT-07
+- [x] **BT-08** Case list & detail + status changes → `LostReportStatusChanged` · deps: BT-07
   - Accept: filterable case list (status, flight, date); detail page with passenger/bag info, history, and allowed status transitions
     (Searching, PotentialMatch, ReadyForPickup, Rejected); each change publishes the message with ChangedBy.
-  - Notes (2026-11-29). Verified filters, details, history, authorization, and Searching, PotentialMatch and Rejected round trips. ReadyForPickup is deferred to BT-13 after BT-12 verification. A direct M3 attempt returned 422.
+  - Notes (2026-11-29). Verified filters, details, history, authorization, and Searching, PotentialMatch and Rejected round trips. M4 verified ReadyForPickup after explicit ownership confirmation, with ChangedBy in history and SkyBook synchronization.
 - [x] **BT-09** SignalR `StaffHub` live dashboard · deps: BT-07, BT-02
   - Accept: a new lost report shows a live toast + increments the KPI card + prepends to the case list without reload.
   - Notes (2026-11-29). Chrome observed the toast, KPI and first row update in the same document. Later status changes also refreshed live. A forced SQL rollback produced no StaffHub update.
 
 ## M4 · AI, matching, verification, delivery
-- [ ] **BT-10** Gemini photo analysis (`IBagImageAnalyzer`) · deps: BT-04
-  - Accept: `gemini-2.5-flash` via typed `HttpClient`, structured JSON output (type, color, brand, marks, confidence);
+- [x] **BT-10** Gemini photo analysis (`IBagImageAnalyzer`) · deps: BT-04
+  - Accept: `gemini-3.5-flash-lite` via typed `HttpClient`, structured JSON output (type, color, brand, marks, confidence);
     "Analyze photo" pre-fills the found-bag form for staff to confirm; key from `Gemini:ApiKey`; graceful message when the key
     is missing or the API fails; calls are logged.
-- [ ] **BT-11** Matching engine + suggestions UI · deps: BT-04, BT-07
+  - Notes (2026-11-29). One genuine fictional-photo analysis returned structured suggestions. Missing-key and controlled provider failures preserved manual entry.
+- [x] **BT-11** Matching engine + suggestions UI · deps: BT-04, BT-07
   - Accept: `IMatchingService` scores found bags vs open cases (tag match = 100; else flight/route 30, color 20, type 20,
     brand 15, date window 15) with readable reasons; the case page shows the top candidates; staff can accept/reject a candidate
     (accept → PotentialMatch status).
-- [ ] **BT-12** Verification workflow · deps: BT-11
+  - Notes (2026-11-29). Exact, weighted, absent-field, zero-score and concurrent reservation checks passed. The unnamed date window defaults to seven UTC calendar days and is configurable.
+- [x] **BT-12** Verification workflow · deps: BT-11
   - Accept: staff write a question → `VerificationRequested`; consume `VerificationAnswered` (shows live); staff mark the answer
     verified (→ Verified) or failed (→ back to Searching).
-- [ ] **BT-13** Delivery quote or pickup · deps: BT-12
+  - Notes (2026-11-29). IC-2 passed in both apps with live Chrome updates, superseded-round and duplicate-answer handling, and a failed round followed by a successful new round.
+- [x] **BT-13** Delivery quote or pickup · deps: BT-12
   - Accept: for a Verified case staff choose either ReadyForPickup (status message) or issue a quote (amount, ETA, expiry)
     → `DeliveryQuoteIssued` + status AwaitingPayment.
-- [ ] **BT-14** Consume `DeliveryPaymentCompleted` + delivery management · deps: BT-13
+  - Notes (2026-11-29). Quote limits and competing actions verified. Airport pickup synchronized and closed without payment.
+- [x] **BT-14** Consume `DeliveryPaymentCompleted` + delivery management · deps: BT-13
   - Accept: payment creates a `Delivery` (status Scheduled) and sets the case to Paid; staff assign a courier and move it through
     Dispatched → Delivered, each publishing `DeliveryStatusChanged`; Delivered allows "Close case" → `LostReportClosed`.
     Payments are recorded for revenue reports.
+  - Notes (2026-11-29). IC-3 passed with real FakePay, invalid payments and replays, dispatch, delivery, closure and atomic rollback checks. IC-4 remains for final integration.
 
 ## M5 · Reporting & polish
 - [ ] **BT-15** Reports dashboard (Chart.js) · deps: BT-14

@@ -37,7 +37,7 @@
                 form.elements["Change.Status"].value = selected;
                 form.elements["Change.Note"].value = note;
             }
-            if (form) window.jQuery?.validator?.unobtrusive?.parse(form);
+            window.jQuery?.validator?.unobtrusive?.parse(region);
         } catch (error) {
             console.debug("BagTrace could not refresh the case view.", error);
         }

@@ -81,6 +81,17 @@ builder.Services.AddScoped<IManifestService, ManifestService>();
 builder.Services.AddScoped<ICaseRepository, CaseRepository>();
 builder.Services.AddScoped<ICaseIntake, CaseIntake>();
 builder.Services.AddScoped<ICaseService, CaseService>();
+builder.Services.AddScoped<ICaseRecoveryRepository, CaseRecoveryRepository>();
+builder.Services.AddScoped<ICaseRecoveryService, CaseRecoveryService>();
+builder.Services.AddScoped<IMatchingService, MatchingService>();
+builder.Services.Configure<GeminiOptions>(builder.Configuration.GetSection("Gemini"));
+builder.Services.AddHttpClient<IBagImageAnalyzer, GeminiBagImageAnalyzer>(http =>
+{
+    http.BaseAddress = new Uri("https://generativelanguage.googleapis.com/");
+    http.MaxResponseContentBufferSize = 64 * 1024;
+})
+.RedactLoggedHeaders(static _ => true)
+.ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
 
 // ---- RabbitMQ messaging: outbox publisher + inbox consumer (BackgroundServices) ----
 builder.Services.AddRabbitMqMessaging<ApplicationDbContext>(builder.Configuration)
@@ -88,7 +99,9 @@ builder.Services.AddRabbitMqMessaging<ApplicationDbContext>(builder.Configuratio
     .AddHandler<BagCheckedIn, BagCheckedInHandler>()
     .AddHandler<LostBagReported, LostBagReportedHandler>()
     .AddHandler<LostBagReportUpdated, LostBagReportUpdatedHandler>()
-    .AddHandler<LostBagReportCancelled, LostBagReportCancelledHandler>();
+    .AddHandler<LostBagReportCancelled, LostBagReportCancelledHandler>()
+    .AddHandler<VerificationAnswered, VerificationAnsweredHandler>()
+    .AddHandler<DeliveryPaymentCompleted, DeliveryPaymentCompletedHandler>();
 
 // ---- Health checks: database + RabbitMQ (rabbitmq check is added by AddRabbitMqMessaging) ----
 builder.Services.AddHealthChecks().AddDbContextCheck<ApplicationDbContext>("database");

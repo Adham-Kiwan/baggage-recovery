@@ -26,7 +26,11 @@ public record CaseHistoryEntry(LostReportStatus Status, DateTime ChangedAtUtc, s
 public record CaseDetails(CaseSummary Summary, string PassengerEmail, string? PassengerPhone, DateTime FlightDateUtc,
     BagType BagType, string? Color, string? Brand, string Description, string? LastSeenLocation,
     DateTime? ClosedAtUtc, bool OnManifest, IReadOnlyList<CaseHistoryEntry> History,
-    IReadOnlyList<LostReportStatus> AllowedStatuses);
+    IReadOnlyList<LostReportStatus> AllowedStatuses, CaseRecoveryDetails Recovery)
+{
+    public VerificationQuestionForm QuestionForm { get; } = new();
+    public DeliveryQuoteForm QuoteForm { get; } = new();
+}
 
 public sealed class CaseStatusForm
 {
