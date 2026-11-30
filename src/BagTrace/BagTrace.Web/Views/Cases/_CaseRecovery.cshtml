@@ -1,0 +1,169 @@
+@using BaggageRecovery.Contracts
+@model CaseDetails
+@{
+    var recovery = Model.Recovery;
+    var id = Model.Summary.ReportId;
+    var status = Model.Summary.Status;
+    var latest = recovery.Rounds.FirstOrDefault();
+}
+@if (recovery.CanSelect || recovery.Selected is not null)
+{
+    <section class="card mb-3"><div class="card-body p-4">
+        <h2 class="h5">Bag matching</h2>
+        @if (recovery.Selected is { } selected)
+        {
+            <p><a asp-controller="FoundBags" asp-action="Details" asp-route-id="@selected.BagId">Open selected bag</a>
+                <strong class="ms-2">@selected.Score / 100</strong> · @selected.Reasons</p>
+            @if (status == LostReportStatus.PotentialMatch)
+            {
+                <form asp-action="Decide" asp-route-id="@id" method="post">
+                    <input type="hidden" name="BagId" value="@selected.BagId" />
+                    <button name="Accept" value="false" class="btn btn-outline-secondary">Release candidate</button>
+                </form>
+            }
+        }
+        else if (recovery.Candidates.Count == 0)
+        {
+            <p class="mb-0">No available candidates.</p>
+        }
+        else
+        {
+            <ol class="list-group list-group-numbered">
+            @foreach (var candidate in recovery.Candidates)
+            {
+                <li class="list-group-item d-flex flex-wrap gap-2 align-items-center">
+                    <div class="me-auto">
+                        <a asp-controller="FoundBags" asp-action="Details" asp-route-id="@candidate.BagId">@candidate.Reference</a>
+                        <strong class="ms-2">@candidate.Score / 100</strong>
+                        <div class="text-body-secondary">@candidate.Reasons</div>
+                    </div>
+                    <form asp-action="Decide" asp-route-id="@id" method="post" class="d-flex gap-2">
+                        <input type="hidden" name="BagId" value="@candidate.BagId" />
+                        <button name="Accept" value="true" class="btn btn-primary btn-sm">Select</button>
+                        <button name="Accept" value="false" class="btn btn-outline-secondary btn-sm">Reject</button>
+                    </form>
+                </li>
+            }
+            </ol>
+        }
+    </div></section>
+}
+@if (recovery.Rounds.Count > 0 || recovery.Selected is not null && status == LostReportStatus.PotentialMatch)
+{
+    <section class="card mb-3"><div class="card-body p-4">
+        <h2 class="h5">Ownership verification</h2>
+        @if (recovery.Selected is not null && (status == LostReportStatus.PotentialMatch ||
+            status == LostReportStatus.AwaitingVerification && latest?.Answer is null))
+        {
+            <form asp-action="Ask" asp-route-id="@id" method="post" class="mb-3">
+                <input type="hidden" name="QuestionForm.PreviousRoundId" value="@latest?.Id" />
+                <label asp-for="QuestionForm.Question" class="form-label">Question for the passenger</label>
+                <textarea asp-for="QuestionForm.Question" class="form-control" rows="2" maxlength="500"></textarea>
+                <span asp-validation-for="QuestionForm.Question" class="text-danger"></span>
+                <p class="form-text">Ask about a distinguishing feature without giving away the answer.</p>
+                <button class="btn btn-primary">@(status == LostReportStatus.AwaitingVerification ? "Replace unanswered question" : "Send verification question")</button>
+            </form>
+        }
+        <ol class="list-group list-group-flush">
+        @foreach (var round in recovery.Rounds)
+        {
+            <li class="list-group-item px-0">
+                <p class="text-body-secondary mb-1">@round.RequestedAtUtc.ToString("yyyy-MM-dd HH:mm:ss") UTC · @round.Status @round.ReviewedBy</p>
+                <p class="mb-1 text-break"><strong>Question</strong> @round.Question</p>
+                <p class="mb-1 text-break"><strong>Answer</strong> @(round.Answer ?? "Awaiting response")</p>
+                @if (round.Id == latest?.Id && status == LostReportStatus.AwaitingVerification && round.Answer is not null)
+                {
+                    <form asp-action="Review" asp-route-id="@id" method="post" class="d-flex flex-wrap gap-2 mt-2">
+                        <input type="hidden" name="RoundId" value="@round.Id" />
+                        <button name="Approve" value="true" class="btn btn-primary">Confirm ownership</button>
+                        <button name="Approve" value="false" class="btn btn-outline-danger">Reject answer</button>
+                    </form>
+                }
+            </li>
+        }
+        </ol>
+    </div></section>
+}
+@if (status is LostReportStatus.Verified or LostReportStatus.AwaitingPayment or LostReportStatus.ReadyForPickup
+        or LostReportStatus.Paid or LostReportStatus.OutForDelivery or LostReportStatus.Delivered
+    || recovery.Quotes.Count > 0)
+{
+    <section class="card mb-3"><div class="card-body p-4">
+        <h2 class="h5">Collection and delivery</h2>
+        @if (status is LostReportStatus.Verified or LostReportStatus.ReadyForPickup)
+        {
+            <form asp-action="Fulfill" asp-route-id="@id" method="post" class="mb-3">
+                @if (status == LostReportStatus.Verified)
+                {
+                    <button name="Operation" value="PreparePickup" class="btn btn-outline-primary">Mark ready for airport pickup</button>
+                }
+                else
+                {
+                    <p>Check the passenger’s ID and baggage tag at the collection desk before releasing the bag.</p>
+                    <button name="Operation" value="ConfirmPickup" class="btn btn-primary">Confirm collection and close case</button>
+                }
+            </form>
+        }
+        @if (recovery.CanQuote)
+        {
+            <form asp-action="Quote" asp-route-id="@id" method="post" class="row g-2 mb-3">
+                <div class="col-sm-6 col-xl-3">
+                    <label asp-for="QuoteForm.Amount" class="form-label"></label>
+                    <input asp-for="QuoteForm.Amount" type="number" min="0.01" max="1000" step="0.01" class="form-control" />
+                    <span asp-validation-for="QuoteForm.Amount" class="text-danger"></span>
+                </div>
+                <div class="col-sm-6 col-xl-3">
+                    <label asp-for="QuoteForm.Currency" class="form-label"></label>
+                    <input asp-for="QuoteForm.Currency" maxlength="3" class="form-control" />
+                    <span asp-validation-for="QuoteForm.Currency" class="text-danger"></span>
+                </div>
+                <div class="col-sm-6 col-xl-3">
+                    <label asp-for="QuoteForm.EstimatedDeliveryUtc" class="form-label"></label>
+                    <input asp-for="QuoteForm.EstimatedDeliveryUtc" type="datetime-local" class="form-control" />
+                    <span asp-validation-for="QuoteForm.EstimatedDeliveryUtc" class="text-danger"></span>
+                </div>
+                <div class="col-sm-6 col-xl-3">
+                    <label asp-for="QuoteForm.ExpiresAtUtc" class="form-label"></label>
+                    <input asp-for="QuoteForm.ExpiresAtUtc" type="datetime-local" class="form-control" />
+                    <span asp-validation-for="QuoteForm.ExpiresAtUtc" class="text-danger"></span>
+                </div>
+                <div class="col-12"><button class="btn btn-primary">Issue delivery quote</button></div>
+            </form>
+        }
+        @if (recovery.Quotes.Count > 0)
+        {
+            <h3 class="h6">Quote history</h3>
+            <ul>
+            @foreach (var quote in recovery.Quotes)
+            {
+                <li>@quote.Amount.ToString("0.00") @quote.Currency · estimated @quote.EstimatedDeliveryUtc.ToString("yyyy-MM-dd HH:mm") UTC ·
+                    @(quote.ExpiresAtUtc is { } expiry ? $"expires {expiry:yyyy-MM-dd HH:mm} UTC" : "no expiry")</li>
+            }
+            </ul>
+        }
+        @if (recovery.Delivery is { } delivery)
+        {
+            <p class="text-break"><strong>@delivery.Status</strong> · @delivery.Fee.ToString("0.00") @delivery.Currency · @delivery.CourierName<br />
+                @delivery.Address · @delivery.Phone</p>
+            @if (status is LostReportStatus.Paid or LostReportStatus.OutForDelivery or LostReportStatus.Delivered)
+            {
+                <form asp-action="Fulfill" asp-route-id="@id" method="post">
+                    @if (status == LostReportStatus.Paid)
+                    {
+                        <label for="courier-name" class="form-label">Courier name</label>
+                        <input id="courier-name" name="CourierName" required maxlength="200" class="form-control mb-2" />
+                        <button name="Operation" value="Dispatch" class="btn btn-primary">Mark dispatched</button>
+                    }
+                    else if (status == LostReportStatus.OutForDelivery)
+                    {
+                        <button name="Operation" value="Deliver" class="btn btn-primary">Mark delivered</button>
+                    }
+                    else
+                    {
+                        <button name="Operation" value="CloseDelivery" class="btn btn-primary">Close delivered case</button>
+                    }
+                </form>
+            }
+        }
+    </div></section>
+}

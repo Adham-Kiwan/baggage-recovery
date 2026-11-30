@@ -1,0 +1,71 @@
+@model CaseDetails
+<div class="d-flex flex-wrap align-items-center gap-2 mb-4">
+    <span class="badge text-bg-secondary" data-case-status="@Model.Summary.Status">@Model.Summary.Status</span>
+    <span class="text-body-secondary text-break">Report @Model.Summary.ReportId</span>
+</div>
+<div class="row g-3 mb-4">
+    <section class="col-lg-6">
+        <div class="card h-100"><div class="card-body p-4">
+            <h2 class="h5 mb-3">Passenger and flight</h2>
+            <dl class="row mb-0">
+                <dt class="col-sm-5">Name</dt><dd class="col-sm-7">@Model.Summary.PassengerName</dd>
+                <dt class="col-sm-5">Email</dt><dd class="col-sm-7 text-break">@Model.PassengerEmail</dd>
+                <dt class="col-sm-5">Phone</dt><dd class="col-sm-7">@(Model.PassengerPhone ?? "—")</dd>
+                <dt class="col-sm-5">Flight</dt><dd class="col-sm-7">@Model.Summary.FlightNumber</dd>
+                <dt class="col-sm-5">Route</dt><dd class="col-sm-7">@Model.Summary.Origin → @Model.Summary.Destination</dd>
+                <dt class="col-sm-5">Departure (UTC)</dt><dd class="col-sm-7">@Model.FlightDateUtc.ToString("yyyy-MM-dd HH:mm")</dd>
+            </dl>
+        </div></div>
+    </section>
+    <section class="col-lg-6">
+        <div class="card h-100"><div class="card-body p-4">
+            <h2 class="h5 mb-3">Bag details</h2>
+            <dl class="row mb-0">
+                <dt class="col-sm-5">Tag</dt><dd class="col-sm-7">@Model.Summary.TagNumber</dd>
+                <dt class="col-sm-5">Manifest</dt>
+                <dd class="col-sm-7">
+                    @if (Model.OnManifest)
+                    {
+                        <a asp-controller="Manifest" asp-action="Index" asp-route-tag="@Model.Summary.TagNumber">View check-in</a>
+                    }
+                    else
+                    {
+                        <span>Check-in pending</span>
+                    }
+                </dd>
+                <dt class="col-sm-5">Type</dt><dd class="col-sm-7">@Model.BagType</dd>
+                <dt class="col-sm-5">Color</dt><dd class="col-sm-7">@(Model.Color ?? "—")</dd>
+                <dt class="col-sm-5">Brand</dt><dd class="col-sm-7">@(Model.Brand ?? "—")</dd>
+                <dt class="col-sm-5">Last seen</dt><dd class="col-sm-7 text-break">@(Model.LastSeenLocation ?? "—")</dd>
+                <dt class="col-sm-5">Description</dt><dd class="col-sm-7 text-break">@Model.Description</dd>
+            </dl>
+        </div></div>
+    </section>
+</div>
+@if (Model.AllowedStatuses.Count > 0)
+{
+    <partial name="_StatusForm" />
+}
+<partial name="_CaseRecovery" />
+<section class="card">
+    <div class="card-body p-4">
+        <h2 class="h5">Status history</h2>
+        @if (Model.ClosedAtUtc is { } closed)
+        {
+            <p class="text-body-secondary">Closed @closed.ToString("yyyy-MM-dd HH:mm") UTC</p>
+        }
+        <ol class="list-group list-group-flush">
+            @foreach (var entry in Model.History)
+            {
+                <li class="list-group-item bg-transparent px-0">
+                    <strong>@entry.Status</strong>
+                    <span class="text-body-secondary ms-2">@entry.ChangedAtUtc.ToString("yyyy-MM-dd HH:mm:ss") UTC · @entry.ChangedBy</span>
+                    @if (!string.IsNullOrWhiteSpace(entry.Note))
+                    {
+                        <div class="text-break">@entry.Note</div>
+                    }
+                </li>
+            }
+        </ol>
+    </div>
+</section>

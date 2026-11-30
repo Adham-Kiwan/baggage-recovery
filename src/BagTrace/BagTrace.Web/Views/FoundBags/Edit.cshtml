@@ -1,0 +1,29 @@
+@model FoundBagForm
+@{
+    ViewData["Title"] = "Edit found bag";
+    var bag = Model.CurrentBag!;
+}
+<h1 class="h2 mb-2">Edit found bag</h1>
+<p class="text-body-secondary text-break">@bag.Reference</p>
+@if (ViewData["AnalysisMessage"] is string message)
+{
+    <div class="alert alert-info" role="status">@message</div>
+}
+@if (Model.SuggestionConfidence is { } confidence)
+{
+    <div class="alert alert-info" role="status">
+        Review the suggested bag type, colour, brand and marks before saving. Gemini confidence @confidence.ToString("P0").
+    </div>
+    <img class="img-fluid rounded mb-3" style="max-height:12rem" src="@Url.Action("Photo", new { id = bag.Id })" alt="Photo analyzed" />
+}
+<form method="post" asp-action="Edit" asp-route-id="@bag.Id" enctype="multipart/form-data" class="card edit-card">
+    <div class="card-body p-4">
+        <input asp-for="Version" type="hidden" />
+        <partial name="_Fields" />
+        <button type="submit" class="btn btn-primary">Save changes</button>
+        <a asp-action="Details" asp-route-id="@bag.Id" class="btn btn-outline-light">Cancel</a>
+    </div>
+</form>
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

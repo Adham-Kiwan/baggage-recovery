@@ -1,9 +1,15 @@
 using System.Text.Json;
 using BaggageRecovery.Contracts.Events.Diagnostics;
+using BaggageRecovery.Contracts.Events.FromSkyBook;
 using BaggageRecovery.Messaging;
 using BagTrace.Web.Data;
+using BagTrace.Web.Hubs;
 using BagTrace.Web.Messaging.Handlers;
 using BagTrace.Web.Models;
+using BagTrace.Web.Repositories;
+using BagTrace.Web.Security;
+using BagTrace.Web.Services;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -21,7 +27,10 @@ builder.Host.UseSerilog((context, logger) => logger
 // ---- Database (BagTraceDb, owned by BagTrace only) ----
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
     ?? throw new InvalidOperationException("Connection string 'DefaultConnection' not found.");
-builder.Services.AddDbContext<ApplicationDbContext>(options => options.UseSqlServer(connectionString));
+builder.Services.AddScoped<StaffCaseUpdates>();
+builder.Services.AddScoped<IStaffCaseUpdates>(services => services.GetRequiredService<StaffCaseUpdates>());
+builder.Services.AddDbContext<ApplicationDbContext>((services, options) => options.UseSqlServer(connectionString)
+    .AddInterceptors(services.GetRequiredService<StaffCaseUpdates>()));
 builder.Services.AddDatabaseDeveloperPageExceptionFilter();
 
 // ---- Identity with roles ----
@@ -29,22 +38,77 @@ builder.Services.AddDefaultIdentity<ApplicationUser>(options =>
     {
         options.SignIn.RequireConfirmedAccount = false;
         options.Password.RequiredLength = 8;
+        options.User.RequireUniqueEmail = true;
     })
     .AddRoles<IdentityRole>()
-    .AddEntityFrameworkStores<ApplicationDbContext>();
+    .AddEntityFrameworkStores<ApplicationDbContext>()
+    .AddSignInManager<StaffSignInManager>();
+
+var dataProtection = builder.Services.AddDataProtection().SetApplicationName("BagTrace");
+if (builder.Configuration["DataProtection:KeysPath"] is { Length: > 0 } keysPath)
+    dataProtection.PersistKeysToFileSystem(new DirectoryInfo(keysPath));
+
+builder.Services.ConfigureApplicationCookie(options =>
+{
+    options.Events.OnValidatePrincipal = async context =>
+    {
+        // Check the current stamp and activation flag on every authenticated request.
+        var signIn = context.HttpContext.RequestServices.GetRequiredService<SignInManager<ApplicationUser>>();
+        if (await signIn.ValidateSecurityStampAsync(context.Principal) is not { IsActive: true })
+        {
+            context.RejectPrincipal();
+            await signIn.SignOutAsync();
+        }
+    };
+});
+
+builder.Services.AddRazorPages(options =>
+{
+    foreach (var page in new[] { "/Account/Register", "/Account/RegisterConfirmation" })
+        options.Conventions.AddAreaPageRouteModelConvention("Identity", page, model => model.Selectors.Clear());
+});
 
 builder.Services.AddControllersWithViews();
+builder.Services.AddSignalR();
+builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
+builder.Services.AddScoped(typeof(IRepository<>), typeof(Repository<>));
+builder.Services.AddScoped<IFoundBagRepository, FoundBagRepository>();
+builder.Services.AddScoped<IFoundBagService, FoundBagService>();
+builder.Services.AddScoped<IBagPhotoStorage, LocalBagPhotoStorage>();
+builder.Services.AddScoped<IStaffAccountService, StaffAccountService>();
+builder.Services.AddScoped<IManifestRepository, ManifestRepository>();
+builder.Services.AddScoped<IManifestService, ManifestService>();
+builder.Services.AddScoped<ICaseRepository, CaseRepository>();
+builder.Services.AddScoped<ICaseIntake, CaseIntake>();
+builder.Services.AddScoped<ICaseService, CaseService>();
+builder.Services.AddScoped<ICaseRecoveryRepository, CaseRecoveryRepository>();
+builder.Services.AddScoped<ICaseRecoveryService, CaseRecoveryService>();
+builder.Services.AddScoped<IMatchingService, MatchingService>();
+builder.Services.Configure<GeminiOptions>(builder.Configuration.GetSection("Gemini"));
+builder.Services.AddHttpClient<IBagImageAnalyzer, GeminiBagImageAnalyzer>(http =>
+{
+    http.BaseAddress = new Uri("https://generativelanguage.googleapis.com/");
+    http.MaxResponseContentBufferSize = 64 * 1024;
+})
+.RedactLoggedHeaders(static _ => true)
+.ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
 
 // ---- RabbitMQ messaging: outbox publisher + inbox consumer (BackgroundServices) ----
 builder.Services.AddRabbitMqMessaging<ApplicationDbContext>(builder.Configuration)
-    .AddHandler<PingRequested, PingRequestedHandler>();
+    .AddHandler<PingRequested, PingRequestedHandler>()
+    .AddHandler<BagCheckedIn, BagCheckedInHandler>()
+    .AddHandler<LostBagReported, LostBagReportedHandler>()
+    .AddHandler<LostBagReportUpdated, LostBagReportUpdatedHandler>()
+    .AddHandler<LostBagReportCancelled, LostBagReportCancelledHandler>()
+    .AddHandler<VerificationAnswered, VerificationAnsweredHandler>()
+    .AddHandler<DeliveryPaymentCompleted, DeliveryPaymentCompletedHandler>();
 
 // ---- Health checks: database + RabbitMQ (rabbitmq check is added by AddRabbitMqMessaging) ----
 builder.Services.AddHealthChecks().AddDbContextCheck<ApplicationDbContext>("database");
 
 var app = builder.Build();
 
-await DbInitializer.InitializeAsync(app.Services);
+await DbInitializer.InitializeAsync(app.Services, app.Environment.IsDevelopment());
 
 if (app.Environment.IsDevelopment())
 {
@@ -83,5 +147,7 @@ app.MapControllerRoute(
 
 app.MapRazorPages()
    .WithStaticAssets();
+
+app.MapHub<StaffHub>(StaffHub.Path, options => options.CloseOnAuthenticationExpiration = true);
 
 app.Run();

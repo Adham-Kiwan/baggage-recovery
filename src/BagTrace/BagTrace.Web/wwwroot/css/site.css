@@ -1,44 +1,112 @@
-html {
-  font-size: 14px;
+[data-bs-theme="dark"] {
+    --bs-body-bg: #141c24;
+    --bs-body-color: #eef3f7;
+    --bs-secondary-color: #aebac6;
+    --bs-link-color-rgb: 149, 208, 237;
+    --bs-link-hover-color-rgb: 205, 236, 250;
+    --bs-border-color: #3b4b5a;
 }
 
-@media (min-width: 768px) {
-  html {
-    font-size: 16px;
-  }
+.ops-topbar,
+.ops-nav {
+    background-color: #1f2933;
 }
 
-.btn:focus, .btn:active:focus, .btn-link.nav-link:focus, .form-control:focus, .form-check-input:focus {
-  box-shadow: 0 0 0 0.1rem white, 0 0 0 0.25rem #258cfb;
-}
-
-html {
-  position: relative;
-  min-height: 100%;
-}
-
-body {
-  margin-bottom: 60px;
-}
-
-.form-floating > .form-control-plaintext::placeholder, .form-floating > .form-control::placeholder {
-  color: var(--bs-secondary-color);
-  text-align: end;
-}
-
-.form-floating > .form-control-plaintext:focus::placeholder, .form-floating > .form-control:focus::placeholder {
-  text-align: start;
-}
-/* ---- BagTrace theme ---- */
-:root {
-  --app-brand: #1f2933;
-}
-
-.app-navbar {
-  background-color: var(--app-brand);
+.ops-topbar {
+    border-bottom: 1px solid var(--bs-border-color);
 }
 
 .navbar-brand {
-  font-weight: 700;
-  letter-spacing: 0.02em;
+    color: #fff;
+    font-weight: 700;
+}
+
+.account-name {
+    overflow-wrap: anywhere;
+}
+
+.account-menu {
+    min-width: 0;
+}
+
+.ops-nav {
+    padding: 1rem;
+    border-bottom: 1px solid var(--bs-border-color);
+}
+
+.ops-nav .nav-link {
+    color: var(--bs-body-color);
+}
+
+.ops-nav .nav-link:hover,
+.ops-nav .nav-link:focus-visible {
+    background-color: #293b4b;
+}
+
+.ops-nav .nav-link.active {
+    background-color: #304c61;
+    color: #fff;
+}
+
+.ops-content {
+    min-width: 0;
+    max-width: 100rem;
+}
+
+.card {
+    --bs-card-bg: #1f2933;
+}
+
+.card .table {
+    --bs-table-bg: transparent;
+}
+
+.table th,
+.table td {
+    padding-inline: 1rem;
+}
+
+.kpi-card {
+    border-top: 2px solid #6ca6bf;
+}
+
+.auth-card {
+    max-width: 28rem;
+    margin-top: clamp(1rem, 10vh, 6rem);
+}
+
+.edit-card {
+    max-width: 54rem;
+}
+
+.field-validation-error,
+.validation-summary-errors {
+    display: block;
+    margin-top: .35rem;
+}
+
+.input-validation-error {
+    border-color: var(--bs-danger-text-emphasis);
+}
+
+.skip-link {
+    position: absolute;
+    z-index: 1100;
+    top: 1rem;
+    left: 1rem;
+    padding: .5rem;
+    background-color: var(--bs-body-bg);
+}
+
+@media (min-width: 992px) {
+    .ops-layout {
+        display: grid;
+        grid-template-columns: 13rem minmax(0, 1fr);
+        min-height: calc(100vh - 73px);
+    }
+
+    .ops-nav {
+        border-bottom: 0;
+        border-right: 1px solid var(--bs-border-color);
+    }
 }

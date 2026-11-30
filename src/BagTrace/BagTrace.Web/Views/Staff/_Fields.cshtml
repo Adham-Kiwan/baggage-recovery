@@ -1,0 +1,29 @@
+@model StaffEditForm
+<div asp-validation-summary="ModelOnly" class="text-danger" role="alert"></div>
+<div class="mb-3">
+    <label asp-for="FullName" class="form-label"></label>
+    <input asp-for="FullName" class="form-control" autocomplete="name" />
+    <span asp-validation-for="FullName" class="text-danger"></span>
+</div>
+<div class="mb-3">
+    <label asp-for="Email" class="form-label"></label>
+    <input asp-for="Email" class="form-control" autocomplete="off" />
+    <span asp-validation-for="Email" class="text-danger"></span>
+</div>
+<div class="mb-3">
+    <label asp-for="Role" class="form-label"></label>
+    @if (Model.IsCurrentUser)
+    {
+        <input asp-for="Role" type="hidden" />
+        <p class="form-control-plaintext mb-0">Admin</p>
+    }
+    else
+    {
+        <select asp-for="Role" class="form-select">
+            <option value="Staff">Staff</option>
+            <option value="Manager">Manager</option>
+            <option value="Admin">Admin</option>
+        </select>
+    }
+    <span asp-validation-for="Role" class="text-danger"></span>
+</div>
