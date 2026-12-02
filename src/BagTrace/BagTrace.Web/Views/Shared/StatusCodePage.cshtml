@@ -1,0 +1,17 @@
+@model int
+@{
+    ViewData["Title"] = "Request unavailable";
+    var message = Model switch
+    {
+        400 => "This request could not be accepted. Reopen the page and try again.",
+        403 => "Your staff role does not allow access to this page.",
+        404 => "The requested page or record could not be found.",
+        413 => "The upload is too large. Choose a JPG or PNG photo up to 5 MB.",
+        _ => "BagTrace could not complete this request."
+    };
+}
+<section class="card card-body">
+    <h1 class="h3">Request unavailable</h1>
+    <p>@message</p>
+    <div><a asp-controller="Home" asp-action="Index" class="btn btn-primary">Back to dashboard</a></div>
+</section>

@@ -3,6 +3,7 @@ namespace BagTrace.Web.Services;
 public interface IBagPhotoStorage
 {
     Task<string> SaveAsync(IFormFile photo, CancellationToken cancellationToken);
+    Task<BagPhoto> OpenUploadAsync(IFormFile photo, CancellationToken cancellationToken);
     BagPhoto? Open(string fileName);
     void Delete(string fileName);
 }

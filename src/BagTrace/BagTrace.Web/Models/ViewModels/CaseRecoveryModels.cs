@@ -3,11 +3,18 @@ using BaggageRecovery.Contracts;
 
 namespace BagTrace.Web.Models.ViewModels;
 
-public record RankedBag(Guid BagId, string Reference, int Score, string Reasons, bool ExactTag);
+public record RankedBag(Guid BagId, string Reference, int Score, string Reasons, bool ExactTag)
+{
+    public bool ConflictingTag { get; init; }
+    public bool HasPhoto { get; init; }
+    public string Attributes { get; init; } = "";
+    public string Mismatches { get; init; } = "";
+}
 public record SelectedBag(Guid BagId, int Score, string Reasons);
 public record VerificationRound(Guid Id, string Question, string? Answer, string Status, DateTime RequestedAtUtc, string? ReviewedBy);
 public record QuoteDetails(Guid Id, decimal Amount, string Currency, DateTime EstimatedDeliveryUtc, DateTime? ExpiresAtUtc);
-public record DeliveryDetails(string Status, decimal Fee, string Currency, string? CourierName, string Address, string Phone);
+public record DeliveryDetails(string Status, decimal Fee, string Currency, string? CourierName, string Address, string Phone,
+    string? TransactionId, DateTime? PaidAtUtc, DateTime EstimatedDeliveryUtc, DateTime? DeliveredAtUtc);
 /// <summary>BT-20: the passenger's collection choice as staff see it (null = not chosen yet).</summary>
 public record CollectionChoice(CollectionMethod Method, string? Address, string? Phone, DateTime? ChosenAtUtc);
 /// <summary>BT-21: a problem the passenger reported with a delivered bag, still waiting for staff.</summary>

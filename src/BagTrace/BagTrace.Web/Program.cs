@@ -15,6 +15,8 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Serilog;
 
+QuestPDF.Settings.License = QuestPDF.Infrastructure.LicenseType.Community;
+
 var builder = WebApplication.CreateBuilder(args);
 
 // ---- Logging: console + daily rolling file (logs/bagtrace-YYYYMMDD.log) ----
@@ -78,6 +80,9 @@ builder.Services.AddScoped<IBagPhotoStorage, LocalBagPhotoStorage>();
 builder.Services.AddScoped<IStaffAccountService, StaffAccountService>();
 builder.Services.AddScoped<IManifestRepository, ManifestRepository>();
 builder.Services.AddScoped<IManifestService, ManifestService>();
+builder.Services.AddScoped<IReportRepository, ReportRepository>();
+builder.Services.AddScoped<IReportService, ReportService>();
+builder.Services.AddScoped<IReportExport, ReportExport>();
 builder.Services.AddScoped<ICaseRepository, CaseRepository>();
 builder.Services.AddScoped<ICaseIntake, CaseIntake>();
 builder.Services.AddScoped<ICaseService, CaseService>();
@@ -122,6 +127,7 @@ else
     app.UseExceptionHandler("/Home/Error");
 }
 
+app.UseStatusCodePagesWithReExecute("/Home/StatusCodePage", "?code={0}");
 app.UseSerilogRequestLogging();
 app.UseRouting();
 

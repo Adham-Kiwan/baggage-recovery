@@ -110,3 +110,8 @@
         border-right: 1px solid var(--bs-border-color);
     }
 }
+
+.ops-wrap { overflow-wrap: anywhere; }
+.candidate-photo { width: 80px; height: 80px; object-fit: cover; }
+.report-chart { position: relative; height: 16rem; margin-block: .5rem 1rem; }
+.ai-suggested { border-color: var(--bs-warning); }

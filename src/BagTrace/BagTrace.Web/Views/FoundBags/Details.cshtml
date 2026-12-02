@@ -21,10 +21,10 @@
     <div class="col-lg-7">
         <div class="card h-100">
             <dl class="card-body row mb-0 p-4">
-                <dt class="col-sm-5">Status</dt><dd class="col-sm-7">@Html.DisplayFor(m => m.Status)</dd>
+                <dt class="col-sm-5">Status</dt><dd class="col-sm-7"><span class="badge text-bg-@OpsDisplay.Tone(Model.Status)">@OpsDisplay.Label(Model.Status)</span></dd>
                 <dt class="col-sm-5">Found location</dt><dd class="col-sm-7">@Model.Location</dd>
                 <dt class="col-sm-5">Found (UTC)</dt><dd class="col-sm-7">@Model.FoundAtUtc.ToString("yyyy-MM-dd HH:mm")</dd>
-                <dt class="col-sm-5">Bag type</dt><dd class="col-sm-7">@Html.DisplayFor(m => m.BagType)</dd>
+                <dt class="col-sm-5">Bag type</dt><dd class="col-sm-7">@OpsDisplay.Label(Model.BagType)</dd>
                 <dt class="col-sm-5">Color</dt><dd class="col-sm-7">@Model.Color</dd>
                 <dt class="col-sm-5">Brand</dt><dd class="col-sm-7">@(Model.Brand ?? "—")</dd>
                 <dt class="col-sm-5">Readable tag</dt><dd class="col-sm-7">@(Model.TagNumber ?? "—")</dd>
