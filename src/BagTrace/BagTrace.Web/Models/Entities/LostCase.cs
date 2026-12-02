@@ -26,6 +26,22 @@ public class LostCase
     public DateTime? PassengerDetailsAtUtc { get; set; }
     public DateTime? ClosedAtUtc { get; set; }
     public ReportResolution? Resolution { get; set; }
+
+    // BT-20 (D-014): how the passenger wants the verified bag back, chosen in SkyBook (CollectionMethodChosen).
+    // Staff can only prepare a pickup for AirportPickup and only quote a delivery for HomeDelivery.
+    public CollectionMethod? CollectionMethod { get; set; }
+    public DateTime? CollectionChosenAtUtc { get; set; }
+    /// <summary>Where the courier must go; known before the quote, so the fee and arrival date fit the destination.</summary>
+    public string? DeliveryAddress { get; set; }
+    public string? DeliveryContactPhone { get; set; }
+
+    // BT-21 (D-015): the passenger's answer once a delivery is marked Delivered.
+    /// <summary>When the passenger confirmed the bag arrived (the case is then closed automatically).</summary>
+    public DateTime? ReceiptConfirmedAtUtc { get; set; }
+    /// <summary>An open problem reported by the passenger (cleared on re-dispatch; the text stays in the history).</summary>
+    public string? DeliveryProblem { get; set; }
+    public DateTime? DeliveryProblemReportedAtUtc { get; set; }
+
     public ICollection<CaseStatusHistory> StatusHistory { get; } = [];
 }
 

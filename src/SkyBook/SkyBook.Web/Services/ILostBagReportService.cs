@@ -37,6 +37,18 @@ public interface ILostBagReportService
     Task<ServiceResult> CancelAsync(CancelLostBagReportViewModel form, string userId, CancellationToken ct = default);
 
     /// <summary>
+    /// SB-26: the passenger chooses airport pickup or home delivery (once, after verification). Stores the choice (and the
+    /// delivery address) + history, publishes CollectionMethodChosen.
+    /// </summary>
+    Task<ServiceResult> ChooseCollectionAsync(ChooseCollectionViewModel form, string userId, CancellationToken ct = default);
+
+    /// <summary>SB-27: "I received my bag" at Delivered (once) + history, publishes DeliveryReceiptConfirmed.</summary>
+    Task<ServiceResult> ConfirmReceiptAsync(ConfirmReceiptViewModel form, string userId, CancellationToken ct = default);
+
+    /// <summary>SB-27: "Report a problem" at Delivered (one open problem at a time) + history, publishes DeliveryProblemReported.</summary>
+    Task<ServiceResult> ReportDeliveryProblemAsync(DeliveryProblemViewModel form, string userId, CancellationToken ct = default);
+
+    /// <summary>
     /// SB-12, called by the message handler: applies a status change sent by BagTrace (status + history row).
     /// Does NOT call SaveChanges: the inbox consumer commits it together with the inbox record.
     /// </summary>

@@ -131,6 +131,11 @@ public class AdminReportDetailsViewModel
     public DateTime CreatedAtUtc { get; init; }
     public DateTime UpdatedAtUtc { get; init; }
     public string? DeliveryAddress { get; init; }
+    /// <summary>SB-26: pickup or home delivery, as chosen by the passenger (null = not chosen yet).</summary>
+    public BaggageRecovery.Contracts.CollectionMethod? CollectionMethod { get; init; }
+    /// <summary>SB-27: when the passenger confirmed the delivery arrived, and their open delivery problem (if any).</summary>
+    public DateTime? ReceiptConfirmedAtUtc { get; init; }
+    public string? DeliveryProblemDescription { get; init; }
     public ReportResolution? Resolution { get; init; }
     public string? ResolutionNote { get; init; }
     public List<VerificationViewModel> Verifications { get; init; } = [];

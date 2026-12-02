@@ -42,15 +42,19 @@ public class LostBagReportRepository(ApplicationDbContext db) : ILostBagReportRe
             .OrderByDescending(b => b.Booking!.Flight!.DepartureUtc).ThenBy(b => b.TagNumber)
             .ToListAsync(ct);
 
-    public async Task<HashSet<Guid>> GetBagIdsWithOpenReportAsync(IEnumerable<Guid> bagIds, CancellationToken ct = default)
+    public async Task<Dictionary<Guid, BagReportSummary>> GetReportSummariesForBagsAsync(IEnumerable<Guid> bagIds, CancellationToken ct = default)
     {
-        var ids = bagIds.ToList();
-        var final = LostReportRules.FinalStatuses.ToList();
-        var open = await db.LostBagReports
-            .Where(r => ids.Contains(r.CheckedBagId) && !final.Contains(r.Status))
-            .Select(r => r.CheckedBagId)
+        var ids = bagIds.Distinct().ToList();
+        if (ids.Count == 0) return [];
+
+        // A bag has very few reports (one open at a time), so load the small projection and pick in memory with the rule.
+        var rows = await db.LostBagReports.AsNoTracking()
+            .Where(r => ids.Contains(r.CheckedBagId))
+            .Select(r => new BagReportSummary(r.Id, r.CheckedBagId, r.Status, r.Resolution, r.CreatedAtUtc))
             .ToListAsync(ct);
-        return open.ToHashSet();
+
+        return rows.GroupBy(r => r.BagId)
+            .ToDictionary(g => g.Key, g => LostReportRules.MostRelevant(g)!);
     }
 
     public void Add(LostBagReport report) => db.LostBagReports.Add(report);

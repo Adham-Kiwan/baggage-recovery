@@ -30,6 +30,18 @@
         options.rules.notequalto = { other: options.params.other };
         options.messages.notequalto = options.message;
     });
+
+    // SB-26: required only when another field (a select or a radio group) has a given value.
+    $.validator.addMethod('requiredif', function (value, element, params) {
+        var others = otherField(element, params.other);
+        var current = others.is(':radio') ? others.filter(':checked').val() : others.val();
+        if (current !== params.value) return true;
+        return $.trim(value || '').length > 0;
+    });
+    $.validator.unobtrusive.adapters.add('requiredif', ['other', 'value'], function (options) {
+        options.rules.requiredif = { other: options.params.other, value: options.params.value };
+        options.messages.requiredif = options.message;
+    });
 })(window.jQuery);
 
 // FakePay card checks (SB-16), mirroring Services/Payments/CardNumber.cs. Client-side only for UX: the server re-checks.

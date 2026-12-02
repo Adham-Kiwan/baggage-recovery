@@ -13,6 +13,9 @@ public static class TimelineDisplay
         HistoryEntryKind.VerificationAnswered => "You answered the question",
         HistoryEntryKind.QuoteIssued => "Delivery quote received",
         HistoryEntryKind.DeliveryUpdate => "Delivery update",
+        HistoryEntryKind.CollectionChosen => "You chose how to get your bag",
+        HistoryEntryKind.ReceiptConfirmed => "You confirmed you received your bag",
+        HistoryEntryKind.DeliveryProblemReported => "You reported a delivery problem",
         _ => LostReportStatusDisplay.Label(e.Status)
     };
 
@@ -23,6 +26,9 @@ public static class TimelineDisplay
         HistoryEntryKind.VerificationAnswered => "bi-chat-left-text",
         HistoryEntryKind.QuoteIssued => "bi-receipt",
         HistoryEntryKind.DeliveryUpdate => "bi-truck",
+        HistoryEntryKind.CollectionChosen => "bi-signpost-split",
+        HistoryEntryKind.ReceiptConfirmed => "bi-house-check",
+        HistoryEntryKind.DeliveryProblemReported => "bi-exclamation-octagon",
         _ => LostReportStatusDisplay.Icon(e.Status)
     };
 

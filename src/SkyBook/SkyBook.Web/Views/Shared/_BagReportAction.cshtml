@@ -1,0 +1,43 @@
+@model SkyBook.Web.Models.ViewModels.BagReportActionViewModel
+@using SkyBook.Web.Models.ViewModels
+@*
+    SB-25 (D-016): the one lost-bag action a checked bag offers. ViewData["ShowBlockedReason"] = true shows why a bag can't be
+    reported (choose-bag page); the trip page hides it, so a bag whose flight hasn't departed simply shows nothing, as before.
+    ViewData["Prominent"] = true renders buttons instead of links. The service re-checks the rule on create.
+*@
+@{
+    var prominent = ViewData["Prominent"] as bool? == true;
+    var showReason = ViewData["ShowBlockedReason"] as bool? == true;
+    var reportCss = prominent ? "btn btn-primary btn-sm" : "btn btn-link btn-sm px-0 text-danger";
+    var viewCss = prominent ? "btn btn-outline-primary btn-sm" : "btn btn-link btn-sm px-0";
+}
+@switch (Model.State)
+{
+    case BagReportState.Open:
+        <a asp-controller="LostBags" asp-action="Details" asp-route-id="@Model.ReportId" class="@viewCss">
+            <i class="bi bi-search me-1" aria-hidden="true"></i>Track report
+        </a>
+        break;
+    case BagReportState.Recovered:
+        <a asp-controller="LostBags" asp-action="Details" asp-route-id="@Model.ReportId" class="@viewCss">
+            <i class="bi bi-check2-circle me-1" aria-hidden="true"></i>View recovery details
+        </a>
+        break;
+    case BagReportState.ClosedOther:
+        <a asp-controller="LostBags" asp-action="Details" asp-route-id="@Model.ReportId" class="@viewCss">
+            <i class="bi bi-file-earmark-text me-1" aria-hidden="true"></i>View report
+        </a>
+        break;
+    default: @* None or CancelledCanReportAgain *@
+        if (Model.CanReport)
+        {
+            <a asp-controller="LostBags" asp-action="Create" asp-route-bagId="@Model.BagId" class="@reportCss">
+                <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>@(Model.State == BagReportState.CancelledCanReportAgain ? "Report this bag lost again" : "Report this bag lost")
+            </a>
+        }
+        else if (showReason)
+        {
+            <div class="small text-muted"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>@Model.BlockedReason</div>
+        }
+        break;
+}

@@ -33,7 +33,7 @@ else
                     </div>
                     <span class="d-flex flex-wrap gap-1 align-items-center">
                         @* Always rendered (hidden when not needed) so the live update can show/hide it. *@
-                        <span class="badge rounded-pill text-bg-danger js-action-needed @(LostReportStatusDisplay.NeedsPassengerAction(r.Status) ? "" : "d-none")">
+                        <span class="badge rounded-pill text-bg-danger js-action-needed @(r.NeedsPassengerAction ? "" : "d-none")">
                             <i class="bi bi-exclamation-circle me-1" aria-hidden="true"></i>Your action needed
                         </span>
                         <span class="js-report-status"><partial name="_ReportStatusBadge" model="r.Status" /></span>

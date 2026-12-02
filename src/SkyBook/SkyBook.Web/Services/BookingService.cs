@@ -14,6 +14,7 @@ namespace SkyBook.Web.Services;
 public class BookingService(
     IBookingRepository bookings,
     IFlightRepository flights,
+    ILostBagReportRepository lostReports,
     IUnitOfWork unitOfWork,
     IOutbox outbox,
     ILogger<BookingService> logger) : IBookingService
@@ -46,6 +47,7 @@ public class BookingService(
 
         var now = DateTime.UtcNow;
         var cancelBlocked = BookingRules.WhyCannotCancel(b, now);
+        var bagReports = await lostReports.GetReportSummariesForBagsAsync(b.Bags.Select(bag => bag.Id), ct);
         return new TripDetailsViewModel
         {
             BookingId = b.Id,
@@ -68,7 +70,8 @@ public class BookingService(
                 Color = bag.Color,
                 WeightKg = bag.WeightKg,
                 Description = bag.Description,
-                CheckedInAtUtc = bag.CheckedInAtUtc
+                CheckedInAtUtc = bag.CheckedInAtUtc,
+                ReportAction = LostBagReportService.BuildReportAction(bag, bagReports.GetValueOrDefault(bag.Id), now)
             }).ToList(),
             CanCancel = cancelBlocked is null,
             CancelBlockedReason = b.Status == BookingStatus.Confirmed ? cancelBlocked : null,

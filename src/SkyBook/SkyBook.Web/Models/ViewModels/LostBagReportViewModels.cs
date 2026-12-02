@@ -68,9 +68,8 @@ public class ReportableBagViewModel
     public string Route { get; init; } = "";
     public DateTime DepartureUtc { get; init; }
 
-    /// <summary>Why this bag can't be reported now (null = it can).</summary>
-    public string? BlockedReason { get; init; }
-    public bool CanReport => BlockedReason is null;
+    /// <summary>SB-25: Report / Track / View recovery / Report again, or why the bag can't be reported now.</summary>
+    public BagReportActionViewModel ReportAction { get; init; } = new();
 }
 
 /// <summary>One row of "Lost Bags" (SB-11).</summary>
@@ -85,6 +84,9 @@ public class LostBagReportSummaryViewModel
     public LostReportStatus Status { get; init; }
     public DateTime CreatedAtUtc { get; init; }
     public DateTime UpdatedAtUtc { get; init; }
+
+    /// <summary>SB-26: the passenger has something to do (answer, choose, pay, collect, confirm): the red pill in lists.</summary>
+    public bool NeedsPassengerAction { get; init; }
 }
 
 /// <summary>One timeline entry on the report page.</summary>
@@ -140,8 +142,40 @@ public class LostBagReportDetailsViewModel : LostBagReportSummaryViewModel
     /// <summary>The latest quote, if any (with whether/why it can't be paid).</summary>
     public QuoteViewModel? LatestQuote { get; init; }
 
-    /// <summary>"Pay for home delivery" form (address + phone).</summary>
+    /// <summary>"Pay for home delivery" form (only report + quote id: the address comes from the collection choice).</summary>
     public DeliveryFormViewModel DeliveryForm { get; set; } = new();
+
+    // ---- SB-26: collection choice (D-014) ----
+
+    /// <summary>What the passenger chose (null = not chosen yet).</summary>
+    public CollectionMethod? CollectionMethod { get; init; }
+    public DateTime? CollectionChosenAtUtc { get; init; }
+    /// <summary>Where the courier brings the bag (set with a HomeDelivery choice).</summary>
+    public string? DeliveryAddress { get; init; }
+
+    /// <summary>The "pickup or delivery?" form is offered (Verified/AwaitingPayment and nothing chosen yet).</summary>
+    public bool CanChooseCollection { get; init; }
+    public ChooseCollectionViewModel CollectionForm { get; set; } = new();
+
+    /// <summary>Show "You chose…" while staff act on the choice (before pickup is ready or delivery is paid).</summary>
+    public bool ShowCollectionSummary => CollectionMethod is not null && !IsFinal && !IsPaid
+        && Status is LostReportStatus.Verified or LostReportStatus.AwaitingPayment;
+
+    // ---- SB-27: receipt confirmation (D-015) ----
+
+    public DateTime? ReceiptConfirmedAtUtc { get; init; }
+    /// <summary>The open delivery problem (null when none, or once BagTrace acted on it).</summary>
+    public DateTime? DeliveryProblemReportedAtUtc { get; init; }
+    public string? DeliveryProblemDescription { get; init; }
+    public bool CanConfirmReceipt { get; init; }
+    public bool CanReportDeliveryProblem { get; init; }
+    public DeliveryProblemViewModel ProblemForm { get; set; } = new();
+
+    /// <summary>Show the "Did you receive your bag?" card (Delivered, report still open).</summary>
+    public bool ShowReceiptCard => Status == LostReportStatus.Delivered && !IsFinal;
+
+    public string NextStepHint => Helpers.LostReportStatusDisplay.NextStepHint(Status, CollectionMethod,
+        ReceiptConfirmedAtUtc is not null, DeliveryProblemReportedAtUtc is not null);
 
     /// <summary>Delivery has been paid (SkyBook's own fact; then the payment summary replaces the quote).</summary>
     public bool IsPaid { get; init; }
@@ -160,8 +194,12 @@ public class LostBagReportDetailsViewModel : LostBagReportSummaryViewModel
 
     public bool ShowPickupInstructions => Status == BaggageRecovery.Contracts.LostReportStatus.ReadyForPickup;
 
-    /// <summary>Show the quote card: there is a quote, it isn't paid, the bag isn't waiting for pickup, the report is open.</summary>
-    public bool ShowQuote => LatestQuote is not null && !IsPaid && !ShowPickupInstructions && !IsFinal;
+    /// <summary>
+    /// Show the quote card: there is a quote, it isn't paid, the bag isn't waiting for pickup, the report is open, and the
+    /// passenger didn't choose airport pickup (SB-26).
+    /// </summary>
+    public bool ShowQuote => LatestQuote is not null && !IsPaid && !ShowPickupInstructions && !IsFinal
+        && CollectionMethod != BaggageRecovery.Contracts.CollectionMethod.AirportPickup;
 }
 
 /// <summary>Cancel form (SB-10). Publishes LostBagReportCancelled. Allowed while the status is before Paid.</summary>

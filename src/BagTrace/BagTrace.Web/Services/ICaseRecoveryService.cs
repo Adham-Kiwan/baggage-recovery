@@ -15,5 +15,9 @@ public interface ICaseRecoveryService
     Task<CaseStatusResult> FulfillAsync(Guid id, FulfillmentForm form, string actor, CancellationToken ct);
     Task AnswerAsync(VerificationAnswered message, CancellationToken ct);
     Task PayAsync(DeliveryPaymentCompleted message, CancellationToken ct);
+    Task ChooseCollectionAsync(CollectionMethodChosen message, CancellationToken ct);
+    Task<CaseStatusResult> CloseDeliveryAsync(Guid id, CloseDeliveryForm form, string actor, CancellationToken ct);
+    Task ConfirmReceiptAsync(DeliveryReceiptConfirmed message, CancellationToken ct);
+    Task ReportProblemAsync(DeliveryProblemReported message, CancellationToken ct);
     Task ReleaseAsync(LostCase item, CancellationToken ct);
 }

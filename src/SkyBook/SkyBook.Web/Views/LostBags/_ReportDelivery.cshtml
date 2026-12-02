@@ -1,7 +1,8 @@
 @model SkyBook.Web.Models.ViewModels.LostBagReportDetailsViewModel
 @using SkyBook.Web.Helpers
-@* SB-15: pickup instructions, or the latest delivery quote with the "Pay for home delivery" form.
-   Whether the quote is payable comes from LostReportRules.WhyCannotPay (checked again on every POST). *@
+@* SB-15: pickup instructions, or the latest delivery quote with the "Pay for home delivery" button.
+   Whether the quote is payable comes from LostReportRules.WhyCannotPay (checked again on every POST). The address was
+   given with the collection choice (SB-26, _ReportCollection), so BagTrace priced the quote for it. *@
 @if (Model.Payment is { } paid)
 {
     <div class="card border-0 shadow-sm mb-4" id="payment-card">
@@ -67,24 +68,17 @@ else if (Model.ShowQuote)
             <dl class="row small mb-3">
                 <dt class="col-5">Estimated delivery</dt><dd class="col-7">@q.EstimatedDeliveryUtc.ToString("dd MMM yyyy HH:mm") UTC</dd>
                 <dt class="col-5">Quote valid until</dt><dd class="col-7">@(q.ExpiresAtUtc is { } exp ? exp.ToString("dd MMM yyyy HH:mm") + " UTC" : "until replaced")</dd>
+                @if (Model.DeliveryAddress is not null)
+                {
+                    <dt class="col-5">Deliver to</dt><dd class="col-7 text-break">@Model.DeliveryAddress</dd>
+                }
             </dl>
 
             @if (q.IsPayable)
             {
-                <form asp-action="PayDelivery" method="post" novalidate data-preserve-input>
+                <form asp-action="PayDelivery" method="post" novalidate>
                     <input type="hidden" asp-for="DeliveryForm.ReportId" />
                     <input type="hidden" asp-for="DeliveryForm.QuoteId" />
-                    <div class="mb-2">
-                        <label asp-for="DeliveryForm.DeliveryAddress" class="form-label small"></label>
-                        <textarea asp-for="DeliveryForm.DeliveryAddress" class="form-control form-control-sm" rows="2" maxlength="300"
-                                  autocomplete="street-address" placeholder="e.g. 12 Rue Clemenceau, Hamra, Beirut 1103"></textarea>
-                        <span asp-validation-for="DeliveryForm.DeliveryAddress" class="text-danger small"></span>
-                    </div>
-                    <div class="mb-3">
-                        <label asp-for="DeliveryForm.ContactPhone" class="form-label small"></label>
-                        <input asp-for="DeliveryForm.ContactPhone" class="form-control form-control-sm" maxlength="20" autocomplete="tel" />
-                        <span asp-validation-for="DeliveryForm.ContactPhone" class="text-danger small"></span>
-                    </div>
                     <button type="submit" class="btn btn-primary w-100 js-submit-once">
                         <i class="bi bi-credit-card me-1" aria-hidden="true"></i>Pay for home delivery
                     </button>

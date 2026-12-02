@@ -71,3 +71,37 @@ other's cookies. Local `dotnet run` leaves the setting empty and keeps the defau
 the database (extra package + migration) for simplicity; the keys are not encrypted at rest, which is fine for a local demo (production would
 protect them with a certificate or a key vault). `docker compose down -v` deletes the volume, so it also logs everyone out.
 
+
+## D-014 · The passenger chooses pickup or delivery, and gives the address before the quote (SH-20)
+Before, BagTrace staff decided alone whether a verified bag was picked up or delivered, and the delivery address only reached
+BagTrace with the payment, so staff priced a delivery without knowing where it was going (the passenger could be in another
+city or country). Now, once the report is `Verified`, SkyBook asks the passenger to choose and publishes
+`CollectionMethodChosen { ReportId, Method, DeliveryAddress?, ContactPhone? }` (key `lostreport.collection.chosen`, routed by the
+existing `lostreport.#` binding). Staff can only prepare a pickup for an `AirportPickup` choice, and only quote a delivery for a
+`HomeDelivery` choice, with the address shown next to the quote form. The business model is unchanged: pickup is free, home
+delivery is paid through FakePay (requirement 13). The choice is a **message, not a new status**: the status stays `Verified`
+until staff act, so no consumer had to learn a new enum value. It is made once (no race with staff acting on an old choice) and
+is also accepted at `AwaitingPayment`, so reports quoted before this change can still finish. `DeliveryPaymentCompleted` keeps
+its address/phone fields; SkyBook fills them from the stored choice.
+
+## D-015 · The passenger confirms receipt of a delivery; a problem keeps the case open (SH-20)
+Before, any staff member could mark a delivery delivered and close the case without hearing from the passenger. Now, at
+`Delivered`, SkyBook offers "I received my bag" → `DeliveryReceiptConfirmed` (BagTrace closes the case with `LostReportClosed`,
+resolution `Delivered`) or "Report a problem" → `DeliveryProblemReported { Description }` (case stays open; staff can
+re-dispatch, which moves it back to `OutForDelivery`). If the passenger never answers, only a **Manager or Admin** can close the
+case without confirmation, and must write a note (an authorized administrative resolution). Closure stays BagTrace's job, so the
+passenger's click is a request and SkyBook still only becomes `Closed` when `LostReportClosed` arrives. Airport pickups need no
+online confirmation: staff check ID and tag with the passenger standing at the desk.
+
+## D-016 · A bag can only be reported again after a cancelled report (SB-25)
+A checked bag belongs to one booking and flight, so once its case is `Closed` (recovered, or declared unrecoverable) or
+`Rejected`, a new lost report for the same bag makes no sense. SkyBook now offers, per bag: "Report lost" (never reported),
+"Track report" (open report), "View recovery details" (closed after delivery/pickup), "View report" (rejected/unrecoverable)
+and "Report again" (only after a `Cancelled` report). The service enforces the same rule on create. No migration was needed:
+the filtered unique index still guards double submits, and a closed report never reopens, so a service check is race-free.
+
+## D-017 · One-time ownership exception: Adham's session implemented BT-20 and BT-21
+The collection-choice and receipt-confirmation changes need both apps to change together (an old BagTrace would dead-letter the
+new message types). With little time left, Hassan agreed that Adham's Claude session implements the BagTrace half on the same
+branch (`feature/general-project-fix`), one commit per task, for Hassan to review in the PR. Hassan keeps ownership of BagTrace
+and should be able to explain BT-20/BT-21 (see the defense notes in `docs/progress/log/bagtrace.md`).

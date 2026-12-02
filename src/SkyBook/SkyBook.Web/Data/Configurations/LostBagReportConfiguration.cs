@@ -21,6 +21,11 @@ public class LostBagReportConfiguration : IEntityTypeConfiguration<LostBagReport
         e.Property(r => r.UpdatedAtUtc).HasConversion<UtcDateTimeConverter>();
         e.Property(r => r.PaidAtUtc).HasConversion<UtcDateTimeConverter>();
         e.Property(r => r.DeliveryAddress).HasMaxLength(300);
+        e.Property(r => r.CollectionMethod).HasConversion<string>().HasMaxLength(32);
+        e.Property(r => r.CollectionChosenAtUtc).HasConversion<UtcDateTimeConverter>();
+        e.Property(r => r.ReceiptConfirmedAtUtc).HasConversion<UtcDateTimeConverter>();
+        e.Property(r => r.DeliveryProblemReportedAtUtc).HasConversion<UtcDateTimeConverter>();
+        e.Property(r => r.DeliveryProblemDescription).HasMaxLength(500);
         e.Property(r => r.Resolution).HasConversion<string>().HasMaxLength(32);
         e.Property(r => r.ResolutionNote).HasMaxLength(1000);
         e.Property(r => r.ClosedAtUtc).HasConversion<UtcDateTimeConverter>();

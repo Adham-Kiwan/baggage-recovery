@@ -29,6 +29,9 @@ public class PaymentService(
 
         var reason = WhyCannotPay(report, quote);
         if (reason is not null) return ServiceResult<string>.Fail(reason);
+        // WhyCannotPay requires a HomeDelivery choice, which always stores the address (SB-26).
+        if (string.IsNullOrWhiteSpace(report.DeliveryAddress))
+            return ServiceResult<string>.Fail("Choose home delivery and give your address before paying.");
 
         // Pressing "Pay" again (back button, second tab) reuses the open attempt for this quote.
         var tx = await payments.FindPendingAsync(quote.Id, userId, ct);
@@ -48,8 +51,9 @@ public class PaymentService(
             };
             payments.Add(tx);
         }
-        tx.DeliveryAddress = form.DeliveryAddress!.Trim();
-        tx.ContactPhone = form.ContactPhone!.Trim();
+        // Where to deliver comes from the passenger's collection choice: the same address BagTrace priced the quote for.
+        tx.DeliveryAddress = report.DeliveryAddress;
+        tx.ContactPhone = report.ContactPhone;
 
         await unitOfWork.SaveChangesAsync(ct);
         logger.LogInformation("Payment {TransactionId} started for report {ReportId}: {Amount} {Currency}",
@@ -186,16 +190,14 @@ public class PaymentService(
         return await StartAsync(new DeliveryFormViewModel
         {
             ReportId = failed.ReportId,
-            QuoteId = failed.Quote!.QuoteId,
-            DeliveryAddress = failed.DeliveryAddress,
-            ContactPhone = failed.ContactPhone
+            QuoteId = failed.Quote!.QuoteId
         }, userId, ct);
     }
 
     // ------------------------------------------------------------------ helpers
 
     private static string? WhyCannotPay(LostBagReport report, DeliveryQuote quote) =>
-        LostReportRules.WhyCannotPay(report.Status, report.PaidAtUtc is not null, quote, report.Quotes, DateTime.UtcNow);
+        LostReportRules.WhyCannotPay(report.Status, report.PaidAtUtc is not null, report.CollectionMethod, quote, report.Quotes, DateTime.UtcNow);
 
     /// <summary>
     /// Idempotency, layers 2 and 3: if two submits of the same transaction race, the RowVersion makes the second
