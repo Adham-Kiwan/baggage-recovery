@@ -22,6 +22,7 @@ internal sealed class LostCaseConfiguration : IEntityTypeConfiguration<LostCase>
         builder.Property(x => x.LastSeenLocation).HasMaxLength(200);
         builder.Property(x => x.DeliveryAddress).HasMaxLength(300);
         builder.Property(x => x.DeliveryContactPhone).HasMaxLength(50);
+        builder.Property(x => x.DeliveryProblem).HasMaxLength(500);
         builder.HasMany(x => x.StatusHistory).WithOne().HasForeignKey(x => x.LostCaseId);
     }
 }

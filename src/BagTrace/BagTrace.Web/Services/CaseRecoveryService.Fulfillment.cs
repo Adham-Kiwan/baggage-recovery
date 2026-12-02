@@ -107,9 +107,21 @@ public sealed partial class CaseRecoveryService
                     PublishDelivery(item, delivery, now);
                     SetStatus(item, LostReportStatus.Delivered, now, actor);
                     return true;
-                case FulfillmentAction.CloseDelivery when item.Status == LostReportStatus.Delivered &&
-                    delivery is { Status: DeliveryStatus.Delivered, PaidAtUtc: not null }:
-                    return await CloseAsync(item, ReportResolution.Delivered, now, actor, "Delivery confirmed", ct);
+                // BT-21: the passenger reported a problem with the delivered bag; the courier goes again.
+                case FulfillmentAction.Redispatch when item.Status == LostReportStatus.Delivered &&
+                    item.DeliveryProblem is not null && delivery is { Status: DeliveryStatus.Delivered, PaidAtUtc: not null }:
+                    if (!string.IsNullOrWhiteSpace(form.CourierName))
+                    {
+                        if (!ValidText(form.CourierName, 200)) return false;
+                        delivery.CourierName = form.CourierName.Trim();
+                    }
+                    delivery.Status = DeliveryStatus.Dispatched;
+                    delivery.DeliveredAtUtc = null;
+                    item.DeliveryProblem = null;
+                    item.DeliveryProblemReportedAtUtc = null;
+                    PublishDelivery(item, delivery, now);
+                    SetStatus(item, LostReportStatus.OutForDelivery, now, actor, "Re-dispatched after the passenger reported a problem");
+                    return true;
                 default:
                     return false;
             }
@@ -147,6 +159,71 @@ public sealed partial class CaseRecoveryService
             ReportId = item.ReportId, CorrelationId = item.ReportId, DeliveryId = delivery.Id,
             Status = delivery.Status, CourierName = delivery.CourierName, OccurredAtUtc = now
         });
+
+    // ------------------------------------------------------------------ BT-21: receipt confirmation (D-015)
+
+    /// <summary>Manager/Admin only (enforced by the controller): close a delivered case without the passenger's confirmation.</summary>
+    public Task<CaseStatusResult> CloseDeliveryAsync(Guid id, CloseDeliveryForm form, string actor, CancellationToken ct) =>
+        ChangeAsync(id, async (item, now) =>
+        {
+            var note = form.Note?.Trim();
+            if (note is not { Length: >= 5 and <= 500 } || item.Status != LostReportStatus.Delivered ||
+                !await HasVerifiedBagAsync(item, ct) ||
+                await recovery.DeliveryAsync(item.Id, ct) is not { Status: DeliveryStatus.Delivered, PaidAtUtc: not null })
+                return false;
+            item.DeliveryProblem = null;
+            item.DeliveryProblemReportedAtUtc = null;
+            return await CloseAsync(item, ReportResolution.Delivered, now, actor,
+                $"Closed without passenger confirmation: {note}", ct);
+        }, ct);
+
+    /// <summary>Inbox handler: the passenger confirmed the delivered bag arrived, so the case is closed (LostReportClosed).</summary>
+    public async Task ConfirmReceiptAsync(DeliveryReceiptConfirmed message, CancellationToken ct)
+    {
+        var item = message.ReportId == Guid.Empty ? null : await cases.FindForUpdateAsync(message.ReportId, ct);
+        if (item is not { Status: LostReportStatus.Delivered } ||
+            await recovery.DeliveryAsync(item.Id, ct) is not { Status: DeliveryStatus.Delivered } ||
+            !await HasVerifiedBagAsync(item, ct))
+        {
+            logger.LogWarning("Receipt confirmation {MessageId} ignored: report {ReportId} is not delivered ({Status})",
+                message.MessageId, message.ReportId, item?.Status);
+            return;
+        }
+
+        var now = DateTime.UtcNow;
+        item.ReceiptConfirmedAtUtc = message.OccurredAtUtc;
+        item.DeliveryProblem = null;
+        item.DeliveryProblemReportedAtUtc = null;
+        if (!await CloseAsync(item, ReportResolution.Delivered, now, "SkyBook passenger", "Passenger confirmed receipt", ct))
+        {
+            logger.LogWarning("Receipt confirmation {MessageId}: report {ReportId} could not be closed (found bag not matched)",
+                message.MessageId, message.ReportId);
+            return;
+        }
+        updates.ChangedAfterCommit();
+    }
+
+    /// <summary>Inbox handler: the passenger reported a problem with the delivered bag. The case stays Delivered and open.</summary>
+    public async Task ReportProblemAsync(DeliveryProblemReported message, CancellationToken ct)
+    {
+        var description = message.Description?.Trim();
+        if (message.ReportId == Guid.Empty || description is not { Length: >= 1 })
+            return;
+        var item = await cases.FindForUpdateAsync(message.ReportId, ct);
+        if (item is not { Status: LostReportStatus.Delivered })
+        {
+            logger.LogWarning("Delivery problem {MessageId} ignored: report {ReportId} is not delivered ({Status})",
+                message.MessageId, message.ReportId, item?.Status);
+            return;
+        }
+
+        var now = DateTime.UtcNow;
+        item.DeliveryProblem = description.Length > 500 ? description[..500] : description;
+        item.DeliveryProblemReportedAtUtc = message.OccurredAtUtc;
+        CaseService.RecordTransition(item, null, item.Status, now, "SkyBook passenger",
+            $"Passenger reported a delivery problem: {item.DeliveryProblem}");
+        updates.ChangedAfterCommit();
+    }
 
     // ------------------------------------------------------------------ BT-20: the passenger's collection choice
 

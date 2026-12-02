@@ -170,7 +170,7 @@
         {
             <p class="text-break"><strong>@delivery.Status</strong> · @delivery.Fee.ToString("0.00") @delivery.Currency · @delivery.CourierName<br />
                 @delivery.Address · @delivery.Phone</p>
-            @if (status is LostReportStatus.Paid or LostReportStatus.OutForDelivery or LostReportStatus.Delivered)
+            @if (status is LostReportStatus.Paid or LostReportStatus.OutForDelivery)
             {
                 <form asp-action="Fulfill" asp-route-id="@id" method="post">
                     @if (status == LostReportStatus.Paid)
@@ -179,15 +179,41 @@
                         <input id="courier-name" name="CourierName" required maxlength="200" class="form-control mb-2" />
                         <button name="Operation" value="Dispatch" class="btn btn-primary">Mark dispatched</button>
                     }
-                    else if (status == LostReportStatus.OutForDelivery)
+                    else
                     {
                         <button name="Operation" value="Deliver" class="btn btn-primary">Mark delivered</button>
                     }
-                    else
-                    {
-                        <button name="Operation" value="CloseDelivery" class="btn btn-primary">Close delivered case</button>
-                    }
                 </form>
+            }
+            else if (status == LostReportStatus.Delivered)
+            {
+                @* BT-21 (D-015): the passenger's confirmation in SkyBook closes the case. *@
+                @if (recovery.Problem is { } problem)
+                {
+                    <div class="alert alert-danger text-break" role="alert">
+                        <strong>Passenger reported a problem</strong>@(problem.ReportedAtUtc is { } at ? $" ({at:yyyy-MM-dd HH:mm} UTC)" : ""):
+                        @problem.Description
+                    </div>
+                    <form asp-action="Fulfill" asp-route-id="@id" method="post" class="mb-3">
+                        <label for="redispatch-courier" class="form-label">Courier name (leave empty to keep @delivery.CourierName)</label>
+                        <input id="redispatch-courier" name="CourierName" maxlength="200" class="form-control mb-2" />
+                        <button name="Operation" value="Redispatch" class="btn btn-primary">Re-dispatch the delivery</button>
+                    </form>
+                }
+                else
+                {
+                    <p>Waiting for the passenger to confirm receipt in SkyBook. Their confirmation closes the case.</p>
+                }
+                @if (User.IsInRole("Admin") || User.IsInRole("Manager"))
+                {
+                    <form asp-action="CloseDelivery" asp-route-id="@id" method="post">
+                        <label asp-for="CloseForm.Note" class="form-label"></label>
+                        <textarea asp-for="CloseForm.Note" rows="2" maxlength="500" class="form-control mb-2"
+                                  placeholder="e.g. Courier proof of delivery; passenger unreachable for 7 days"></textarea>
+                        <span asp-validation-for="CloseForm.Note" class="text-danger d-block mb-2"></span>
+                        <button class="btn btn-outline-danger">Close without passenger confirmation</button>
+                    </form>
+                }
             }
         }
     </div></section>

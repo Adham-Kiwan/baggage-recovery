@@ -34,7 +34,8 @@ public sealed partial class CaseRecoveryService(ICaseRepository cases, ICaseReco
             item.CollectionMethod is { } method
                 ? new CollectionChoice(method, item.DeliveryAddress, item.DeliveryContactPhone, item.CollectionChosenAtUtc)
                 : null,
-            CanPreparePickup(item) && delivery is null);
+            CanPreparePickup(item) && delivery is null,
+            item.DeliveryProblem is { } problem ? new DeliveryProblem(problem, item.DeliveryProblemReportedAtUtc) : null);
     }
 
     public Task<CaseStatusResult> DecideAsync(Guid id, MatchForm form, string actor, CancellationToken ct) =>

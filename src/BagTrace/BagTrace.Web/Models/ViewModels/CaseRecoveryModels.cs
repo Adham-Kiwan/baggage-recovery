@@ -10,9 +10,11 @@ public record QuoteDetails(Guid Id, decimal Amount, string Currency, DateTime Es
 public record DeliveryDetails(string Status, decimal Fee, string Currency, string? CourierName, string Address, string Phone);
 /// <summary>BT-20: the passenger's collection choice as staff see it (null = not chosen yet).</summary>
 public record CollectionChoice(CollectionMethod Method, string? Address, string? Phone, DateTime? ChosenAtUtc);
+/// <summary>BT-21: a problem the passenger reported with a delivered bag, still waiting for staff.</summary>
+public record DeliveryProblem(string Description, DateTime? ReportedAtUtc);
 public record CaseRecoveryDetails(SelectedBag? Selected, IReadOnlyList<RankedBag> Candidates,
     IReadOnlyList<VerificationRound> Rounds, IReadOnlyList<QuoteDetails> Quotes, DeliveryDetails? Delivery,
-    bool CanSelect, bool CanQuote, CollectionChoice? Choice, bool CanPreparePickup);
+    bool CanSelect, bool CanQuote, CollectionChoice? Choice, bool CanPreparePickup, DeliveryProblem? Problem);
 
 public sealed class MatchForm
 {
@@ -49,7 +51,11 @@ public sealed class DeliveryQuoteForm
     public DateTime? ExpiresAtUtc { get; set; }
 }
 
-public enum FulfillmentAction { PreparePickup, ConfirmPickup, Dispatch, Deliver, CloseDelivery }
+/// <summary>
+/// Staff fulfilment steps. Closing a delivered case is not here: the passenger's receipt confirmation closes it, and only a
+/// Manager/Admin can close it without confirmation (<see cref="CloseDeliveryForm"/>, BT-21).
+/// </summary>
+public enum FulfillmentAction { PreparePickup, ConfirmPickup, Dispatch, Deliver, Redispatch }
 
 public sealed class FulfillmentForm
 {
@@ -58,4 +64,13 @@ public sealed class FulfillmentForm
 
     [StringLength(200)]
     public string? CourierName { get; set; }
+}
+
+/// <summary>BT-21 (D-015): a Manager/Admin closes a delivered case without the passenger's confirmation, with a reason.</summary>
+public sealed class CloseDeliveryForm
+{
+    [Required(ErrorMessage = "Explain why the case is closed without the passenger's confirmation.")]
+    [StringLength(500, MinimumLength = 5)]
+    [Display(Name = "Reason for closing without confirmation")]
+    public string? Note { get; set; }
 }

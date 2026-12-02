@@ -30,6 +30,7 @@ public record CaseDetails(CaseSummary Summary, string PassengerEmail, string? Pa
 {
     public VerificationQuestionForm QuestionForm { get; } = new();
     public DeliveryQuoteForm QuoteForm { get; } = new();
+    public CloseDeliveryForm CloseForm { get; } = new();
 }
 
 public sealed class CaseStatusForm

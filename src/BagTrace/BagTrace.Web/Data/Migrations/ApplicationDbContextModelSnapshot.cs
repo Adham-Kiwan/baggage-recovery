@@ -392,6 +392,13 @@ namespace BagTrace.Web.Data.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)");
 
+                    b.Property<string>("DeliveryProblem")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime?>("DeliveryProblemReportedAtUtc")
+                        .HasColumnType("datetime2");
+
                     b.Property<string>("Description")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
@@ -434,6 +441,9 @@ namespace BagTrace.Web.Data.Migrations
                     b.Property<string>("PassengerPhone")
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)");
+
+                    b.Property<DateTime?>("ReceiptConfirmedAtUtc")
+                        .HasColumnType("datetime2");
 
                     b.Property<Guid>("ReportId")
                         .HasColumnType("uniqueidentifier");

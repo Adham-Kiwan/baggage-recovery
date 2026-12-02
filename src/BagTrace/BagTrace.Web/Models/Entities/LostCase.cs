@@ -35,6 +35,13 @@ public class LostCase
     public string? DeliveryAddress { get; set; }
     public string? DeliveryContactPhone { get; set; }
 
+    // BT-21 (D-015): the passenger's answer once a delivery is marked Delivered.
+    /// <summary>When the passenger confirmed the bag arrived (the case is then closed automatically).</summary>
+    public DateTime? ReceiptConfirmedAtUtc { get; set; }
+    /// <summary>An open problem reported by the passenger (cleared on re-dispatch; the text stays in the history).</summary>
+    public string? DeliveryProblem { get; set; }
+    public DateTime? DeliveryProblemReportedAtUtc { get; set; }
+
     public ICollection<CaseStatusHistory> StatusHistory { get; } = [];
 }
 
