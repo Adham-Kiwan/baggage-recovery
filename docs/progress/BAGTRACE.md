@@ -67,6 +67,19 @@ Owner: Hassan Kleit. Only BagTrace sessions edit this file. Format: see `docs/pr
     Payments are recorded for revenue reports.
   - Notes (2026-11-29). IC-3 passed with real FakePay, invalid payments and replays, dispatch, delivery, closure and atomic rollback checks. IC-4 remains for final integration.
 
+## M4b · Joint review follow-ups (2026-12-02)
+> **Ownership exception (D-017):** with Hassan's agreement, Adham's Claude session implemented BT-20 and BT-21 on
+> `feature/general-project-fix` because both apps had to change together. Hassan reviews the PR and keeps ownership of BagTrace.
+- [x] **BT-20** Consume `CollectionMethodChosen`; pickup/quote follow the passenger's choice (D-014) · deps: SH-20
+  - Accept: the choice (and delivery address/phone) is stored once at Verified/AwaitingPayment and shown on the case page; "Mark ready for
+    airport pickup" only for AirportPickup; the quote form only for HomeDelivery, with the address above it; payment only for HomeDelivery;
+    a quote without expiry can be replaced.
+  - Notes: done 2026-12-02. `CaseRecoveryService.ChooseCollectionAsync`, `CanPreparePickup`, `CanQuote(item, …)`. Migration `AddCollectionChoice`. Verified in IC-5.
+- [x] **BT-21** Receipt confirmation, re-dispatch, manager-only close (D-015) · deps: BT-20
+  - Accept: `DeliveryReceiptConfirmed` closes a Delivered case (`LostReportClosed(Delivered)`); `DeliveryProblemReported` shows on the case
+    page and enables "Re-dispatch" (→ OutForDelivery); staff can no longer close a delivered case; Manager/Admin can, with a mandatory reason.
+  - Notes: done 2026-12-02. `ConfirmReceiptAsync`, `ReportProblemAsync`, `CloseDeliveryAsync` + `[Authorize(Roles = "Admin,Manager")]`; `FulfillmentAction.CloseDelivery` removed. Migration `AddDeliveryReceipt`. Verified in IC-5.
+
 ## M5 · Reporting & polish
 - [ ] **BT-15** Reports dashboard (Chart.js) · deps: BT-14
   - Accept: cases per day, status breakdown, average recovery time, match rate, delivery revenue, top flights/routes;
