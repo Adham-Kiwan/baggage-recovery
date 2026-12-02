@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using BaggageRecovery.Contracts;
 
 namespace BagTrace.Web.Models.ViewModels;
 
@@ -7,9 +8,11 @@ public record SelectedBag(Guid BagId, int Score, string Reasons);
 public record VerificationRound(Guid Id, string Question, string? Answer, string Status, DateTime RequestedAtUtc, string? ReviewedBy);
 public record QuoteDetails(Guid Id, decimal Amount, string Currency, DateTime EstimatedDeliveryUtc, DateTime? ExpiresAtUtc);
 public record DeliveryDetails(string Status, decimal Fee, string Currency, string? CourierName, string Address, string Phone);
+/// <summary>BT-20: the passenger's collection choice as staff see it (null = not chosen yet).</summary>
+public record CollectionChoice(CollectionMethod Method, string? Address, string? Phone, DateTime? ChosenAtUtc);
 public record CaseRecoveryDetails(SelectedBag? Selected, IReadOnlyList<RankedBag> Candidates,
     IReadOnlyList<VerificationRound> Rounds, IReadOnlyList<QuoteDetails> Quotes, DeliveryDetails? Delivery,
-    bool CanSelect, bool CanQuote);
+    bool CanSelect, bool CanQuote, CollectionChoice? Choice, bool CanPreparePickup);
 
 public sealed class MatchForm
 {

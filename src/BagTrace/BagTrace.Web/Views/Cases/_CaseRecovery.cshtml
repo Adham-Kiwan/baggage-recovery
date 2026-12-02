@@ -90,10 +90,34 @@
 {
     <section class="card mb-3"><div class="card-body p-4">
         <h2 class="h5">Collection and delivery</h2>
-        @if (status is LostReportStatus.Verified or LostReportStatus.ReadyForPickup)
+        @* BT-20 (D-014): the passenger chooses pickup or delivery in SkyBook; staff act on that choice. *@
+        @if (recovery.Choice is { } choice)
+        {
+            <div class="alert alert-secondary mb-3" role="status">
+                <strong>Passenger’s choice:</strong>
+                @if (choice.Method == CollectionMethod.AirportPickup)
+                {
+                    <span>airport pickup (free) at @Model.Summary.Destination.</span>
+                }
+                else
+                {
+                    <span>home delivery (paid).</span>
+                    <div class="text-break mt-1"><strong>Deliver to:</strong> @choice.Address<br /><strong>Phone:</strong> @choice.Phone</div>
+                }
+                @if (choice.ChosenAtUtc is { } chosenAt)
+                {
+                    <div class="small mt-1">Chosen @chosenAt.ToString("yyyy-MM-dd HH:mm") UTC</div>
+                }
+            </div>
+        }
+        else if (status is LostReportStatus.Verified or LostReportStatus.AwaitingPayment)
+        {
+            <p class="mb-3">Waiting for the passenger to choose airport pickup or home delivery in SkyBook.</p>
+        }
+        @if (recovery.CanPreparePickup || status == LostReportStatus.ReadyForPickup)
         {
             <form asp-action="Fulfill" asp-route-id="@id" method="post" class="mb-3">
-                @if (status == LostReportStatus.Verified)
+                @if (status != LostReportStatus.ReadyForPickup)
                 {
                     <button name="Operation" value="PreparePickup" class="btn btn-outline-primary">Mark ready for airport pickup</button>
                 }
@@ -106,6 +130,7 @@
         }
         @if (recovery.CanQuote)
         {
+            <p class="mb-2">Price the delivery and estimate the arrival for the address above.</p>
             <form asp-action="Quote" asp-route-id="@id" method="post" class="row g-2 mb-3">
                 <div class="col-sm-6 col-xl-3">
                     <label asp-for="QuoteForm.Amount" class="form-label"></label>

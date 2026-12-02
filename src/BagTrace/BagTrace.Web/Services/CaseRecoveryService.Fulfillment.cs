@@ -16,7 +16,7 @@ public sealed partial class CaseRecoveryService
                 form.ExpiresAtUtc is { } expiry && (expiry <= now || expiry >= estimate))
                 return false;
             var latest = (await recovery.QuotesAsync(item.Id, ct)).FirstOrDefault();
-            if (!CanQuote(item.Status, latest, now) || !await HasVerifiedBagAsync(item, ct))
+            if (!CanQuote(item, latest, now) || !await HasVerifiedBagAsync(item, ct))
                 return false;
 
             var quote = new DeliveryQuote
@@ -44,8 +44,12 @@ public sealed partial class CaseRecoveryService
 
         var item = await cases.FindForUpdateAsync(message.ReportId, ct);
         if (item is null || item.Status is not (LostReportStatus.Verified or LostReportStatus.AwaitingPayment) ||
-            await recovery.DeliveryAsync(item.Id, ct) is not null)
+            item.CollectionMethod != CollectionMethod.HomeDelivery || await recovery.DeliveryAsync(item.Id, ct) is not null)
+        {
+            logger.LogWarning("Payment event {MessageId} ignored: report {ReportId} is not awaiting a home-delivery payment",
+                message.MessageId, message.ReportId);
             return;
+        }
 
         var quotes = await recovery.QuotesAsync(item.Id, ct);
         var quote = quotes.FirstOrDefault(x => x.Id == message.QuoteId);
@@ -83,7 +87,8 @@ public sealed partial class CaseRecoveryService
             var delivery = await recovery.DeliveryAsync(item.Id, ct);
             switch (form.Operation)
             {
-                case FulfillmentAction.PreparePickup when item.Status == LostReportStatus.Verified && delivery is null:
+                // BT-20: only when the passenger chose airport pickup (D-014).
+                case FulfillmentAction.PreparePickup when CanPreparePickup(item) && delivery is null:
                     SetStatus(item, LostReportStatus.ReadyForPickup, now, actor, "Verified bag ready at the airport desk");
                     return true;
                 case FulfillmentAction.ConfirmPickup when item.Status == LostReportStatus.ReadyForPickup && delivery is null:
@@ -143,9 +148,57 @@ public sealed partial class CaseRecoveryService
             Status = delivery.Status, CourierName = delivery.CourierName, OccurredAtUtc = now
         });
 
-    private static bool CanQuote(LostReportStatus status, DeliveryQuote? latest, DateTime now) =>
-        status is LostReportStatus.Verified or LostReportStatus.AwaitingPayment &&
-        (latest is null || latest.ExpiresAtUtc <= now);
+    // ------------------------------------------------------------------ BT-20: the passenger's collection choice
+
+    /// <summary>
+    /// Called by the inbox handler (no SaveChanges: the consumer commits with the inbox row). Accepted once, while the case
+    /// is Verified (or AwaitingPayment for a case quoted before choices existed). Anything else is logged and ignored,
+    /// because retrying could never make it valid.
+    /// </summary>
+    public async Task ChooseCollectionAsync(CollectionMethodChosen message, CancellationToken ct)
+    {
+        var delivery = message.Method == CollectionMethod.HomeDelivery;
+        var address = message.DeliveryAddress?.Trim();
+        var phone = message.ContactPhone?.Trim();
+        if (message.ReportId == Guid.Empty || !Enum.IsDefined(message.Method) ||
+            delivery && (address is not { Length: >= 10 and <= 300 } || !ValidText(phone, 50)))
+        {
+            logger.LogWarning("Collection choice {MessageId} for report {ReportId} is invalid", message.MessageId, message.ReportId);
+            return;
+        }
+
+        var item = await cases.FindForUpdateAsync(message.ReportId, ct);
+        if (item is null || item.CollectionMethod is not null ||
+            item.Status is not (LostReportStatus.Verified or LostReportStatus.AwaitingPayment))
+        {
+            logger.LogWarning("Collection choice {MessageId} ignored: report {ReportId} is missing, already chose, or is {Status}",
+                message.MessageId, message.ReportId, item?.Status);
+            return;
+        }
+
+        var now = DateTime.UtcNow;
+        item.CollectionMethod = message.Method;
+        item.CollectionChosenAtUtc = message.OccurredAtUtc;
+        item.DeliveryAddress = delivery ? address : null;
+        item.DeliveryContactPhone = delivery ? phone : null;
+        // Same status, new history row (no outbox: SkyBook already knows, it sent the choice).
+        CaseService.RecordTransition(item, null, item.Status, now, "SkyBook passenger",
+            delivery ? $"Passenger chose home delivery to: {address} (phone {phone})" : "Passenger chose airport pickup");
+        updates.ChangedAfterCommit();
+    }
+
+    private static bool CanPreparePickup(LostCase item) =>
+        item.CollectionMethod == CollectionMethod.AirportPickup &&
+        item.Status is LostReportStatus.Verified or LostReportStatus.AwaitingPayment;
+
+    /// <summary>
+    /// A quote needs a home-delivery choice (so the address is known) and no quote still in force. A quote without expiry
+    /// is "valid until replaced", so staff may replace it (before, such a case could never be re-quoted).
+    /// </summary>
+    private static bool CanQuote(LostCase item, DeliveryQuote? latest, DateTime now) =>
+        item.CollectionMethod == CollectionMethod.HomeDelivery &&
+        item.Status is LostReportStatus.Verified or LostReportStatus.AwaitingPayment &&
+        (latest is null || latest.ExpiresAtUtc is null || latest.ExpiresAtUtc <= now);
 
     private static bool ValidCurrency(string? currency) => currency is { Length: 3 } && currency.All(char.IsAsciiLetter);
     private static bool ValidText(string? value, int max) => value is not null && value.Length <= max && value.Trim().Length > 0;

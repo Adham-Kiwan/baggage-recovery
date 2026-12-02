@@ -30,7 +30,11 @@ public sealed partial class CaseRecoveryService(ICaseRepository cases, ICaseReco
             quotes.Select(x => new QuoteDetails(x.Id, x.Amount, x.Currency, x.EstimatedDeliveryUtc, x.ExpiresAtUtc)).ToList(),
             delivery is null ? null : new DeliveryDetails(delivery.Status.ToString(), delivery.Fee, delivery.Currency,
                 delivery.CourierName, delivery.Address, delivery.ContactPhone),
-            canSelect, CanQuote(item.Status, quotes.FirstOrDefault(), DateTime.UtcNow));
+            canSelect, CanQuote(item, quotes.FirstOrDefault(), DateTime.UtcNow),
+            item.CollectionMethod is { } method
+                ? new CollectionChoice(method, item.DeliveryAddress, item.DeliveryContactPhone, item.CollectionChosenAtUtc)
+                : null,
+            CanPreparePickup(item) && delivery is null);
     }
 
     public Task<CaseStatusResult> DecideAsync(Guid id, MatchForm form, string actor, CancellationToken ct) =>
