@@ -161,7 +161,21 @@ public class LostBagReportDetailsViewModel : LostBagReportSummaryViewModel
     public bool ShowCollectionSummary => CollectionMethod is not null && !IsFinal && !IsPaid
         && Status is LostReportStatus.Verified or LostReportStatus.AwaitingPayment;
 
-    public string NextStepHint => Helpers.LostReportStatusDisplay.NextStepHint(Status, CollectionMethod, false, false);
+    // ---- SB-27: receipt confirmation (D-015) ----
+
+    public DateTime? ReceiptConfirmedAtUtc { get; init; }
+    /// <summary>The open delivery problem (null when none, or once BagTrace acted on it).</summary>
+    public DateTime? DeliveryProblemReportedAtUtc { get; init; }
+    public string? DeliveryProblemDescription { get; init; }
+    public bool CanConfirmReceipt { get; init; }
+    public bool CanReportDeliveryProblem { get; init; }
+    public DeliveryProblemViewModel ProblemForm { get; set; } = new();
+
+    /// <summary>Show the "Did you receive your bag?" card (Delivered, report still open).</summary>
+    public bool ShowReceiptCard => Status == LostReportStatus.Delivered && !IsFinal;
+
+    public string NextStepHint => Helpers.LostReportStatusDisplay.NextStepHint(Status, CollectionMethod,
+        ReceiptConfirmedAtUtc is not null, DeliveryProblemReportedAtUtc is not null);
 
     /// <summary>Delivery has been paid (SkyBook's own fact; then the payment summary replaces the quote).</summary>
     public bool IsPaid { get; init; }

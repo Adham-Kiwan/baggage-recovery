@@ -45,6 +45,16 @@ public class LostBagReport
     public CollectionMethod? CollectionMethod { get; set; }
     public DateTime? CollectionChosenAtUtc { get; set; }
 
+    /// <summary>SB-27 (D-015): the passenger confirmed the delivered bag arrived. BagTrace then closes the case.</summary>
+    public DateTime? ReceiptConfirmedAtUtc { get; set; }
+
+    /// <summary>
+    /// SB-27: an OPEN delivery problem the passenger reported (cleared when BagTrace moves the report to another status,
+    /// e.g. re-dispatch; the text stays in the timeline). While set, the passenger can't report a second problem.
+    /// </summary>
+    public DateTime? DeliveryProblemReportedAtUtc { get; set; }
+    public string? DeliveryProblemDescription { get; set; }
+
     /// <summary>SB-17: how the case ended (from <c>LostReportClosed</c>); set together with Status = Closed.</summary>
     public ReportResolution? Resolution { get; set; }
     public string? ResolutionNote { get; set; }

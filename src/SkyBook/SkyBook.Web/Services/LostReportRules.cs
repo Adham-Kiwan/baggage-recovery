@@ -166,6 +166,30 @@ public static class LostReportRules
         _ => "You can choose how to get your bag back once the baggage team has verified it is yours."
     };
 
+    // ---- SB-27: receipt confirmation (D-015) ----
+
+    /// <summary>The passenger can confirm a delivered bag arrived, once (also after reporting a problem, e.g. it turned up).</summary>
+    public static bool CanConfirmReceipt(LostReportStatus status, DateTime? receiptConfirmedAtUtc) =>
+        status == LostReportStatus.Delivered && receiptConfirmedAtUtc is null;
+
+    /// <summary>One open problem at a time: a new one only after BagTrace acted on the last (e.g. re-dispatched and delivered again).</summary>
+    public static bool CanReportDeliveryProblem(LostReportStatus status, DateTime? receiptConfirmedAtUtc, DateTime? openProblemAtUtc) =>
+        CanConfirmReceipt(status, receiptConfirmedAtUtc) && openProblemAtUtc is null;
+
+    public static string? WhyCannotConfirmReceipt(LostReportStatus status, DateTime? receiptConfirmedAtUtc) => status switch
+    {
+        _ when CanConfirmReceipt(status, receiptConfirmedAtUtc) => null,
+        _ when !IsOpen(status) => "This report is closed and can no longer be changed.",
+        _ when receiptConfirmedAtUtc is not null => "You have already confirmed you received your bag.",
+        _ => "You can confirm receipt once the baggage team has marked your bag as delivered."
+    };
+
+    public static string? WhyCannotReportDeliveryProblem(LostReportStatus status, DateTime? receiptConfirmedAtUtc, DateTime? openProblemAtUtc) =>
+        CanReportDeliveryProblem(status, receiptConfirmedAtUtc, openProblemAtUtc) ? null
+            : openProblemAtUtc is not null && CanConfirmReceipt(status, receiptConfirmedAtUtc)
+                ? "You have already reported a problem. The baggage team will contact you."
+                : WhyCannotConfirmReceipt(status, receiptConfirmedAtUtc);
+
     public static string? WhyCannotEdit(LostReportStatus status) => CanEdit(status)
         ? null
         : FinalStatuses.Contains(status)

@@ -36,7 +36,8 @@ public class LostBagReportService(
                 Status = r.Status,
                 CreatedAtUtc = r.CreatedAtUtc,
                 UpdatedAtUtc = r.UpdatedAtUtc,
-                NeedsPassengerAction = LostReportStatusDisplay.NeedsPassengerAction(r.Status, r.CollectionMethod, false)
+                NeedsPassengerAction = LostReportStatusDisplay.NeedsPassengerAction(r.Status, r.CollectionMethod,
+                    r.ReceiptConfirmedAtUtc is not null || r.DeliveryProblemReportedAtUtc is not null)
             };
         }).ToList();
     }
@@ -116,7 +117,13 @@ public class LostBagReportService(
             CollectionChosenAtUtc = r.CollectionChosenAtUtc,
             DeliveryAddress = r.DeliveryAddress,
             CanChooseCollection = LostReportRules.CanChooseCollection(r.Status, r.CollectionMethod),
-            CollectionForm = new ChooseCollectionViewModel { ReportId = r.Id, ContactPhone = r.ContactPhone }
+            CollectionForm = new ChooseCollectionViewModel { ReportId = r.Id, ContactPhone = r.ContactPhone },
+            ReceiptConfirmedAtUtc = r.ReceiptConfirmedAtUtc,
+            DeliveryProblemReportedAtUtc = r.DeliveryProblemReportedAtUtc,
+            DeliveryProblemDescription = r.DeliveryProblemDescription,
+            CanConfirmReceipt = LostReportRules.CanConfirmReceipt(r.Status, r.ReceiptConfirmedAtUtc),
+            CanReportDeliveryProblem = LostReportRules.CanReportDeliveryProblem(r.Status, r.ReceiptConfirmedAtUtc, r.DeliveryProblemReportedAtUtc),
+            ProblemForm = new DeliveryProblemViewModel { ReportId = r.Id }
         };
     }
 
@@ -456,6 +463,77 @@ public class LostBagReportService(
         return result;
     }
 
+    // ------------------------------------------------------------------ SB-27: receipt confirmation (D-015)
+
+    public async Task<ServiceResult> ConfirmReceiptAsync(ConfirmReceiptViewModel form, string userId, CancellationToken ct = default)
+    {
+        var report = await reports.GetForUserAsync(form.ReportId, userId, ct);
+        if (report is null) return ServiceResult.NotFound();
+
+        var reason = LostReportRules.WhyCannotConfirmReceipt(report.Status, report.ReceiptConfirmedAtUtc);
+        if (reason is not null) return ServiceResult.Fail(reason);
+
+        var now = DateTime.UtcNow;
+        report.ReceiptConfirmedAtUtc = now;
+        report.UpdatedAtUtc = now;
+        reports.AddHistory(new ReportStatusHistory
+        {
+            ReportId = report.Id,
+            Status = report.Status,
+            Kind = HistoryEntryKind.ReceiptConfirmed,
+            Note = "You confirmed that your bag was delivered.",
+            ChangedBy = report.User?.FullName,
+            Source = HistorySource.Passenger,
+            ChangedAtUtc = now
+        });
+        // The passenger only REQUESTS closure: BagTrace owns closing a case and answers with LostReportClosed.
+        outbox.Add(new DeliveryReceiptConfirmed { CorrelationId = report.Id, ReportId = report.Id });
+
+        var result = await SaveGuardedAsync(report.Id, ct);
+        if (result.Succeeded)
+            logger.LogInformation("User {UserId} confirmed receipt for lost report {ReportId}", userId, report.Id);
+        return result;
+    }
+
+    public async Task<ServiceResult> ReportDeliveryProblemAsync(DeliveryProblemViewModel form, string userId, CancellationToken ct = default)
+    {
+        var report = await reports.GetForUserAsync(form.ReportId, userId, ct);
+        if (report is null) return ServiceResult.NotFound();
+
+        var reason = LostReportRules.WhyCannotReportDeliveryProblem(report.Status, report.ReceiptConfirmedAtUtc,
+            report.DeliveryProblemReportedAtUtc);
+        if (reason is not null) return ServiceResult.Fail(reason);
+
+        var description = Clean(form.Description);
+        if (description is null || description.Length < 10) return ServiceResult.Fail("Describe what went wrong.");
+
+        var now = DateTime.UtcNow;
+        report.DeliveryProblemReportedAtUtc = now;
+        report.DeliveryProblemDescription = Truncate(description, 500);
+        report.UpdatedAtUtc = now;
+        reports.AddHistory(new ReportStatusHistory
+        {
+            ReportId = report.Id,
+            Status = report.Status,
+            Kind = HistoryEntryKind.DeliveryProblemReported,
+            Note = Truncate(description, 1000),
+            ChangedBy = report.User?.FullName,
+            Source = HistorySource.Passenger,
+            ChangedAtUtc = now
+        });
+        outbox.Add(new DeliveryProblemReported
+        {
+            CorrelationId = report.Id,
+            ReportId = report.Id,
+            Description = report.DeliveryProblemDescription!
+        });
+
+        var result = await SaveGuardedAsync(report.Id, ct);
+        if (result.Succeeded)
+            logger.LogInformation("User {UserId} reported a delivery problem for lost report {ReportId}", userId, report.Id);
+        return result;
+    }
+
     // ------------------------------------------------------------------ SB-12: status change from BagTrace
 
     public async Task<ReportMessageResult> ApplyStatusChangeAsync(LostReportStatusChanged message, CancellationToken ct = default)
@@ -493,6 +571,12 @@ public class LostBagReportService(
         report.Status = message.NewStatus;
         report.LastBagTraceStatusAtUtc = occurredAt;
         report.UpdatedAtUtc = now;
+        // SB-27: a reported delivery problem is open until the baggage team acts on it (a new status, e.g. re-dispatch).
+        if (message.NewStatus != previous)
+        {
+            report.DeliveryProblemReportedAtUtc = null;
+            report.DeliveryProblemDescription = null;
+        }
         reports.AddHistory(new ReportStatusHistory
         {
             ReportId = report.Id,

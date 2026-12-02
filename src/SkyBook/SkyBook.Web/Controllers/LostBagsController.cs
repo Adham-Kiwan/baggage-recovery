@@ -174,6 +174,32 @@ public class LostBagsController(
         return await RedisplayDetailsAsync(form.ReportId, vm => vm.CollectionForm = form, ct);
     }
 
+    /// <summary>SB-27: the passenger confirms the delivered bag arrived. BagTrace then closes the case.</summary>
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> ConfirmReceipt(ConfirmReceiptViewModel form, CancellationToken ct)
+    {
+        var result = await reportService.ConfirmReceiptAsync(form, UserId, ct);
+        if (result.IsNotFound) return NotFound();
+        if (result.Succeeded) TempData["Success"] = "Thank you for confirming. The baggage team will close your case.";
+        else TempData["Error"] = result.Error;
+        return RedirectToAction(nameof(Details), new { id = form.ReportId });
+    }
+
+    /// <summary>SB-27: the passenger reports a problem with a bag marked delivered. The case stays open.</summary>
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> ReportDeliveryProblem([Bind(Prefix = "ProblemForm")] DeliveryProblemViewModel form, CancellationToken ct)
+    {
+        if (ModelState.IsValid)
+        {
+            var result = await reportService.ReportDeliveryProblemAsync(form, UserId, ct);
+            if (result.IsNotFound) return NotFound();
+            if (result.Succeeded) TempData["Success"] = "Problem reported. The baggage team will contact you.";
+            else TempData["Error"] = result.Error;
+            return RedirectToAction(nameof(Details), new { id = form.ReportId });
+        }
+        return await RedisplayDetailsAsync(form.ReportId, vm => vm.ProblemForm = form, ct);
+    }
+
     /// <summary>
     /// SB-15/16: "Pay for home delivery". Creates a Pending FakePay transaction (amount from the stored quote, address from
     /// the collection choice) and sends the passenger to the FakePay checkout page.

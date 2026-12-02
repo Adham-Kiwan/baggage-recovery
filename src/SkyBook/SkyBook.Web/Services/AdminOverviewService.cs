@@ -121,6 +121,8 @@ public class AdminOverviewService(IAdminOverviewRepository repository, IConfigur
             UpdatedAtUtc = r.UpdatedAtUtc,
             DeliveryAddress = r.DeliveryAddress,
             CollectionMethod = r.CollectionMethod,
+            ReceiptConfirmedAtUtc = r.ReceiptConfirmedAtUtc,
+            DeliveryProblemDescription = r.DeliveryProblemDescription,
             Resolution = r.Resolution,
             ResolutionNote = r.ResolutionNote,
             Verifications = r.Verifications

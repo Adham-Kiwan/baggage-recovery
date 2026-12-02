@@ -73,3 +73,20 @@ public class ChooseCollectionViewModel
     [Display(Name = "Contact phone for the courier")]
     public string? ContactPhone { get; set; }
 }
+
+/// <summary>SB-27 (D-015): "I received my bag" (only the report id: the server checks the report is Delivered).</summary>
+public class ConfirmReceiptViewModel
+{
+    public Guid ReportId { get; set; }
+}
+
+/// <summary>SB-27 (D-015): "Report a problem" with a bag marked delivered (not received, damaged, wrong bag…).</summary>
+public class DeliveryProblemViewModel
+{
+    public Guid ReportId { get; set; }
+
+    [Required(ErrorMessage = "Describe what went wrong.")]
+    [StringLength(500, MinimumLength = 10, ErrorMessage = "Please use between {2} and {1} characters.")]
+    [Display(Name = "What went wrong?")]
+    public string? Description { get; set; }
+}
