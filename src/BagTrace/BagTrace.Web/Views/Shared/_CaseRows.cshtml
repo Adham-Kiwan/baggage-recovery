@@ -19,7 +19,7 @@ else
                         <th scope="row"><a asp-controller="Cases" asp-action="Details" asp-route-id="@item.ReportId">@item.TagNumber</a></th>
                         <td>@item.PassengerName</td><td>@item.FlightNumber</td>
                         <td class="text-nowrap">@item.Origin → @item.Destination</td>
-                        <td><span class="badge text-bg-secondary" data-case-status="@item.Status">@item.Status</span></td>
+                        <td><span class="badge text-bg-@OpsDisplay.Tone(item.Status)" data-case-status="@item.Status">@OpsDisplay.Label(item.Status)</span></td>
                         <td class="text-nowrap">@item.CreatedAtUtc.ToString("yyyy-MM-dd HH:mm")</td>
                     </tr>
                 }

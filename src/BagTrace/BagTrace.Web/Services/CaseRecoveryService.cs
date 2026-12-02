@@ -29,7 +29,8 @@ public sealed partial class CaseRecoveryService(ICaseRepository cases, ICaseReco
                 x.RequestedAtUtc, x.ReviewedBy)).ToList(),
             quotes.Select(x => new QuoteDetails(x.Id, x.Amount, x.Currency, x.EstimatedDeliveryUtc, x.ExpiresAtUtc)).ToList(),
             delivery is null ? null : new DeliveryDetails(delivery.Status.ToString(), delivery.Fee, delivery.Currency,
-                delivery.CourierName, delivery.Address, delivery.ContactPhone),
+                delivery.CourierName, delivery.Address, delivery.ContactPhone, delivery.TransactionId,
+                delivery.PaidAtUtc, delivery.EstimatedDeliveryUtc, delivery.DeliveredAtUtc),
             canSelect, CanQuote(item, quotes.FirstOrDefault(), DateTime.UtcNow),
             item.CollectionMethod is { } method
                 ? new CollectionChoice(method, item.DeliveryAddress, item.DeliveryContactPhone, item.CollectionChosenAtUtc)
@@ -62,7 +63,7 @@ public sealed partial class CaseRecoveryService(ICaseRepository cases, ICaseReco
             if (bag is not { Status: FoundBagStatus.InStorage })
                 return false;
             var candidate = matching.Score(item, bag);
-            if (candidate.Score == 0)
+            if (candidate.ConflictingTag || candidate.Score == 0)
                 return false;
 
             var decision = prior ?? new MatchCandidate

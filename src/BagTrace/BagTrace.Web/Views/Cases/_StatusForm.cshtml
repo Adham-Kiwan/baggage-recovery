@@ -12,7 +12,7 @@
                     <option value="">Choose a status</option>
                     @foreach (var status in Model.AllowedStatuses)
                     {
-                        <option value="@status">@(status == LostReportStatus.PotentialMatch ? "Potential match" : status.ToString())</option>
+                        <option value="@status">@OpsDisplay.Label(status)</option>
                     }
                 </select>
                 <span class="text-danger" data-valmsg-for="Change.Status" data-valmsg-replace="true"></span>

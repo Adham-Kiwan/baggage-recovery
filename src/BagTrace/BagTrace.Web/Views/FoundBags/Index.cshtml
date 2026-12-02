@@ -13,13 +13,13 @@
         <div class="row g-3 align-items-end">
             <div class="col-sm">
                 <label asp-for="Status" class="form-label"></label>
-                <select asp-for="Status" asp-items="Html.GetEnumSelectList<FoundBagStatus>()" class="form-select">
+                <select asp-for="Status" asp-items="OpsDisplay.Options<FoundBagStatus>()" class="form-select">
                     <option value="">All statuses</option>
                 </select>
             </div>
             <div class="col-sm">
                 <label asp-for="Type" class="form-label">Bag type</label>
-                <select asp-for="Type" asp-items="Html.GetEnumSelectList<BagType>()" class="form-select">
+                <select asp-for="Type" asp-items="OpsDisplay.Options<BagType>()" class="form-select">
                     <option value="">All types</option>
                 </select>
             </div>
@@ -51,9 +51,9 @@ else
                         <th scope="row"><a asp-action="Details" asp-route-id="@bag.Id">@bag.Reference</a></th>
                         <td>@bag.Location</td>
                         <td class="text-nowrap">@bag.FoundAtUtc.ToString("yyyy-MM-dd HH:mm")</td>
-                        <td>@Html.DisplayFor(_ => bag.BagType)</td>
+                        <td>@OpsDisplay.Label(bag.BagType)</td>
                         <td>@bag.Color</td>
-                        <td><span class="badge text-bg-secondary">@Html.DisplayFor(_ => bag.Status)</span></td>
+                        <td><span class="badge text-bg-@OpsDisplay.Tone(bag.Status)">@OpsDisplay.Label(bag.Status)</span></td>
                     </tr>
                 }
                 </tbody>

@@ -2,7 +2,7 @@
 
 Owner: Hassan Kleit. Only BagTrace sessions edit this file. Format: see `docs/progress/README.md`.
 
-**Current milestone: M5 (Reporting & polish)**
+**Current milestone: M6 BagTrace handover complete**
 
 ## M2 · Core CRUD
 - [x] **BT-01** Domain model + repository/service skeleton · deps: none
@@ -81,15 +81,20 @@ Owner: Hassan Kleit. Only BagTrace sessions edit this file. Format: see `docs/pr
   - Notes: done 2026-12-02. `ConfirmReceiptAsync`, `ReportProblemAsync`, `CloseDeliveryAsync` + `[Authorize(Roles = "Admin,Manager")]`; `FulfillmentAction.CloseDelivery` removed. Migration `AddDeliveryReceipt`. Verified in IC-5.
 
 ## M5 · Reporting & polish
-- [ ] **BT-15** Reports dashboard (Chart.js) · deps: BT-14
+- [x] **BT-15** Reports dashboard (Chart.js) · deps: BT-14
   - Accept: cases per day, status breakdown, average recovery time, match rate, delivery revenue, top flights/routes;
     date-range filter; Manager/Admin only.
-- [ ] **BT-16** Export PDF (QuestPDF) & Excel (ClosedXML) · deps: BT-15
+  - Notes (2026-11-29). Verified inclusive UTC dates, case and recovery calculations, distinct currency totals, actual charts, empty states and role checks.
+- [x] **BT-16** Export PDF (QuestPDF) & Excel (ClosedXML) · deps: BT-15
   - Accept: export the cases summary + revenue report to both formats with the same filters.
-- [ ] **BT-17** Validation & error-handling pass · deps: M4
+  - Notes (2026-11-29). Parsed actual PDF and XLSX downloads, same-filter currency totals, literal spreadsheet labels and role checks.
+- [x] **BT-17** Validation & error-handling pass · deps: M4
   - Accept: every form has server + client validation; friendly error pages; no unhandled exceptions in a full demo run.
-- [ ] **BT-18** UI/responsive polish · deps: M4
+  - Notes (2026-11-29). Verified focused BagTrace demo, validation, friendly errors, matching concurrency, transactional rollback and post-commit refresh. IC-4 passed in isolation.
+- [x] **BT-18** UI/responsive polish · deps: M4
   - Accept: consistent tables/badges/icons; checked at 375px; empty states.
+  - Notes (2026-11-29). Verified 375 px operation pages, semantic badges, readable fields, case history, payment display and empty reports.
 
 ## M6 · Delivery
-- [ ] **BT-19** BagTrace screenshots + feature list for the final docs (feeds SH-14)
+- [x] **BT-19** BagTrace screenshots + feature list for the final docs (feeds SH-14)
+  - Notes (2026-11-29). Handover and four fictional-data screenshots are under src/BagTrace.

@@ -24,23 +24,10 @@ public class LocalBagPhotoStorage : IBagPhotoStorage
 
     public async Task<string> SaveAsync(IFormFile photo, CancellationToken cancellationToken)
     {
-        if (photo.Length == 0 || photo.Length > MaxPhotoBytes)
-            throw new InvalidBagPhotoException("Choose a JPG or PNG photo up to 5 MB.");
-
-        var extension = Path.GetExtension(photo.FileName).ToLowerInvariant();
-        var (header, end, storedExtension) = extension switch
-        {
-            ".jpg" or ".jpeg" => (JpegHeader, JpegEnd, ".jpg"),
-            ".png" => (PngHeader, PngEnd, ".png"),
-            _ => throw new InvalidBagPhotoException("Choose a JPG or PNG photo.")
-        };
-
-        await using var source = photo.OpenReadStream();
-        if (!await HasImageBoundariesAsync(source, header, end, cancellationToken))
-            throw new InvalidBagPhotoException("The photo content must match its JPG or PNG extension.");
-
+        var image = await OpenUploadAsync(photo, cancellationToken);
+        await using var source = image.Content;
         Directory.CreateDirectory(root);
-        var fileName = Guid.NewGuid().ToString("N") + storedExtension;
+        var fileName = Guid.NewGuid().ToString("N") + (image.ContentType == "image/png" ? ".png" : ".jpg");
         var path = Path.Combine(root, fileName);
         var destination = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None, 8192, useAsync: true);
         try
@@ -55,6 +42,33 @@ public class LocalBagPhotoStorage : IBagPhotoStorage
         }
 
         return fileName;
+    }
+
+    public async Task<BagPhoto> OpenUploadAsync(IFormFile photo, CancellationToken cancellationToken)
+    {
+        if (photo.Length == 0 || photo.Length > MaxPhotoBytes)
+            throw new InvalidBagPhotoException("Choose a JPG or PNG photo up to 5 MB.");
+
+        var extension = Path.GetExtension(photo.FileName).ToLowerInvariant();
+        var (header, end, contentType) = extension switch
+        {
+            ".jpg" or ".jpeg" => (JpegHeader, JpegEnd, "image/jpeg"),
+            ".png" => (PngHeader, PngEnd, "image/png"),
+            _ => throw new InvalidBagPhotoException("Choose a JPG or PNG photo.")
+        };
+
+        var source = photo.OpenReadStream();
+        try
+        {
+            if (!await HasImageBoundariesAsync(source, header, end, cancellationToken))
+                throw new InvalidBagPhotoException("The photo content must match its JPG or PNG extension.");
+            return new BagPhoto(source, contentType);
+        }
+        catch
+        {
+            await source.DisposeAsync();
+            throw;
+        }
     }
 
     public BagPhoto? Open(string fileName)

@@ -43,7 +43,7 @@ else
                         <th scope="row">@bag.TagNumber</th><td>@bag.PassengerName</td><td>@bag.FlightNumber</td>
                         <td class="text-nowrap">@bag.Origin → @bag.Destination</td>
                         <td class="text-nowrap">@bag.DepartureUtc.ToString("yyyy-MM-dd HH:mm")</td>
-                        <td>@bag.BagType</td><td>@(bag.Color ?? "—")</td><td>@bag.WeightKg.ToString("0.##")</td>
+                        <td>@OpsDisplay.Label(bag.BagType)</td><td>@(bag.Color ?? "—")</td><td>@bag.WeightKg.ToString("0.##")</td>
                     </tr>
                 }
                 </tbody>
