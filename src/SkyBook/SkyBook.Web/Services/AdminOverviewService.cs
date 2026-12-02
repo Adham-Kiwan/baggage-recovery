@@ -120,6 +120,7 @@ public class AdminOverviewService(IAdminOverviewRepository repository, IConfigur
             CreatedAtUtc = r.CreatedAtUtc,
             UpdatedAtUtc = r.UpdatedAtUtc,
             DeliveryAddress = r.DeliveryAddress,
+            CollectionMethod = r.CollectionMethod,
             Resolution = r.Resolution,
             ResolutionNote = r.ResolutionNote,
             Verifications = r.Verifications

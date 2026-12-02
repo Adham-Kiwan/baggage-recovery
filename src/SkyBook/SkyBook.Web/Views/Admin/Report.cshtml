@@ -31,6 +31,7 @@
                     <dt class="col-5">Brand</dt><dd class="col-7">@(Model.Brand ?? "—")</dd>
                     <dt class="col-5">Last seen</dt><dd class="col-7">@(Model.LastSeenLocation ?? "—")</dd>
                     <dt class="col-5">Description</dt><dd class="col-7 text-break">@Model.Description</dd>
+                    <dt class="col-5">Collection</dt><dd class="col-7">@(Model.CollectionMethod switch { BaggageRecovery.Contracts.CollectionMethod.AirportPickup => "Airport pickup", BaggageRecovery.Contracts.CollectionMethod.HomeDelivery => "Home delivery", _ => "Not chosen yet" })</dd>
                     <dt class="col-5">Delivery address</dt><dd class="col-7 text-break">@(Model.DeliveryAddress ?? "—")</dd>
                     <dt class="col-5">Reported</dt><dd class="col-7">@Model.CreatedAtUtc.ToString("dd MMM yyyy HH:mm") UTC</dd>
                     <dt class="col-5">Last update</dt><dd class="col-7">@Model.UpdatedAtUtc.ToString("dd MMM yyyy HH:mm") UTC</dd>

@@ -25,7 +25,9 @@ public enum HistoryEntryKind
     /// <summary>SB-15: BagTrace sent a delivery quote (Note = amount, ETA).</summary>
     QuoteIssued,
     /// <summary>SB-17: progress of the home delivery (Note = delivery status, courier, note).</summary>
-    DeliveryUpdate
+    DeliveryUpdate,
+    /// <summary>SB-26: the passenger chose airport pickup or home delivery (Note = the choice and address).</summary>
+    CollectionChosen
 }
 
 /// <summary>One entry of a report's timeline. Rows are only ever added, never changed (an audit trail).</summary>

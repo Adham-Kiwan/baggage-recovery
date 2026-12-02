@@ -132,7 +132,7 @@ public static class LostReportRules
         quotes.OrderByDescending(q => q.IssuedAtUtc).ThenByDescending(q => q.Id).FirstOrDefault();
 
     /// <summary>Null when this quote can be paid now, otherwise the reason (shown to the passenger).</summary>
-    public static string? WhyCannotPay(LostReportStatus status, bool alreadyPaid, DeliveryQuote quote,
+    public static string? WhyCannotPay(LostReportStatus status, bool alreadyPaid, CollectionMethod? chosen, DeliveryQuote quote,
         IEnumerable<DeliveryQuote> allQuotes, DateTime nowUtc)
     {
         if (!IsOpen(status)) return "This report is closed and can no longer be changed.";
@@ -140,11 +140,31 @@ public static class LostReportRules
         if (status == LostReportStatus.ReadyForPickup)
             return "Your bag is ready for pickup at the airport, so home delivery isn't available.";
         if (!PayableStatuses.Contains(status)) return "Delivery can be paid once the baggage team has verified your bag.";
+        if (chosen == CollectionMethod.AirportPickup)
+            return "You chose to collect your bag at the airport, so home delivery isn't available.";
+        if (chosen is null) return "Choose home delivery and give your address above before paying.";
         if (LatestQuote(allQuotes)?.Id != quote.Id) return "This quote was replaced by a newer one. Please use the latest quote.";
         if (quote.IsExpired(nowUtc))
             return $"This quote expired on {quote.ExpiresAtUtc:dd MMM yyyy HH:mm} UTC. The baggage team will send you a new one.";
         return null;
     }
+
+    // ---- SB-26: collection choice (D-014) ----
+
+    /// <summary>
+    /// The passenger chooses once, after verification. AwaitingPayment is included so a report quoted before the choice
+    /// existed can still choose home delivery and pay.
+    /// </summary>
+    public static bool CanChooseCollection(LostReportStatus status, CollectionMethod? chosen) =>
+        chosen is null && PayableStatuses.Contains(status);
+
+    public static string? WhyCannotChooseCollection(LostReportStatus status, CollectionMethod? chosen) => status switch
+    {
+        _ when CanChooseCollection(status, chosen) => null,
+        _ when !IsOpen(status) => "This report is closed and can no longer be changed.",
+        _ when chosen is not null => "You have already chosen how to get your bag back. Please contact SkyBook support to change it.",
+        _ => "You can choose how to get your bag back once the baggage team has verified it is yours."
+    };
 
     public static string? WhyCannotEdit(LostReportStatus status) => CanEdit(status)
         ? null

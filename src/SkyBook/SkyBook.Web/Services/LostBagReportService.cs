@@ -35,7 +35,8 @@ public class LostBagReportService(
                 Route = $"{flight.Origin} → {flight.Destination}",
                 Status = r.Status,
                 CreatedAtUtc = r.CreatedAtUtc,
-                UpdatedAtUtc = r.UpdatedAtUtc
+                UpdatedAtUtc = r.UpdatedAtUtc,
+                NeedsPassengerAction = LostReportStatusDisplay.NeedsPassengerAction(r.Status, r.CollectionMethod, false)
             };
         }).ToList();
     }
@@ -109,9 +110,13 @@ public class LostBagReportService(
             DeliveryForm = new DeliveryFormViewModel
             {
                 ReportId = r.Id,
-                QuoteId = LostReportRules.LatestQuote(r.Quotes)?.QuoteId ?? Guid.Empty,
-                ContactPhone = r.ContactPhone
-            }
+                QuoteId = LostReportRules.LatestQuote(r.Quotes)?.QuoteId ?? Guid.Empty
+            },
+            CollectionMethod = r.CollectionMethod,
+            CollectionChosenAtUtc = r.CollectionChosenAtUtc,
+            DeliveryAddress = r.DeliveryAddress,
+            CanChooseCollection = LostReportRules.CanChooseCollection(r.Status, r.CollectionMethod),
+            CollectionForm = new ChooseCollectionViewModel { ReportId = r.Id, ContactPhone = r.ContactPhone }
         };
     }
 
@@ -129,7 +134,7 @@ public class LostBagReportService(
             EstimatedDeliveryUtc = q.EstimatedDeliveryUtc,
             ExpiresAtUtc = q.ExpiresAtUtc,
             IssuedAtUtc = q.IssuedAtUtc,
-            BlockedReason = LostReportRules.WhyCannotPay(r.Status, IsPaid(r), q, r.Quotes, DateTime.UtcNow)
+            BlockedReason = LostReportRules.WhyCannotPay(r.Status, IsPaid(r), r.CollectionMethod, q, r.Quotes, DateTime.UtcNow)
         };
     }
 
@@ -388,6 +393,66 @@ public class LostBagReportService(
         var result = await SaveGuardedAsync(report.Id, ct);
         if (result.Succeeded)
             logger.LogInformation("User {UserId} cancelled lost report {ReportId}", userId, report.Id);
+        return result;
+    }
+
+    // ------------------------------------------------------------------ SB-26: collection choice (D-014)
+
+    public async Task<ServiceResult> ChooseCollectionAsync(ChooseCollectionViewModel form, string userId, CancellationToken ct = default)
+    {
+        var report = await reports.GetForUserAsync(form.ReportId, userId, ct);
+        if (report is null) return ServiceResult.NotFound();
+
+        var reason = LostReportRules.WhyCannotChooseCollection(report.Status, report.CollectionMethod);
+        if (reason is not null) return ServiceResult.Fail(reason);
+
+        var method = form.Method!.Value;
+        string? address = null, phone = null;
+        if (method == CollectionMethod.HomeDelivery)
+        {
+            // The view model validated these already; checked again because the rule matters for BagTrace's quote.
+            address = Clean(form.DeliveryAddress);
+            phone = Clean(form.ContactPhone);
+            if (address is null || address.Length < 10) return ServiceResult.Fail("Enter the full delivery address.");
+            if (phone is null) return ServiceResult.Fail("Enter a phone number the courier can call.");
+        }
+
+        var now = DateTime.UtcNow;
+        report.CollectionMethod = method;
+        report.CollectionChosenAtUtc = now;
+        if (method == CollectionMethod.HomeDelivery)
+        {
+            report.DeliveryAddress = address;
+            report.ContactPhone = phone!; // the courier's number is the passenger's latest contact number
+        }
+        report.UpdatedAtUtc = now;
+
+        reports.AddHistory(new ReportStatusHistory
+        {
+            ReportId = report.Id,
+            Status = report.Status,
+            Kind = HistoryEntryKind.CollectionChosen,
+            Note = method == CollectionMethod.AirportPickup
+                ? "You chose to collect your bag at the airport baggage desk (free)."
+                : $"You chose home delivery to: {address} (phone {phone}). The baggage team will send a quote.",
+            ChangedBy = report.User?.FullName,
+            Source = HistorySource.Passenger,
+            ChangedAtUtc = now
+        });
+
+        // Same SaveChanges as the choice: BagTrace hears about it exactly when it is stored.
+        outbox.Add(new CollectionMethodChosen
+        {
+            CorrelationId = report.Id,
+            ReportId = report.Id,
+            Method = method,
+            DeliveryAddress = address,
+            ContactPhone = phone
+        });
+
+        var result = await SaveGuardedAsync(report.Id, ct);
+        if (result.Succeeded)
+            logger.LogInformation("User {UserId} chose {Method} for lost report {ReportId}", userId, method, report.Id);
         return result;
     }
 

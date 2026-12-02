@@ -13,6 +13,7 @@ public static class TimelineDisplay
         HistoryEntryKind.VerificationAnswered => "You answered the question",
         HistoryEntryKind.QuoteIssued => "Delivery quote received",
         HistoryEntryKind.DeliveryUpdate => "Delivery update",
+        HistoryEntryKind.CollectionChosen => "You chose how to get your bag",
         _ => LostReportStatusDisplay.Label(e.Status)
     };
 
@@ -23,6 +24,7 @@ public static class TimelineDisplay
         HistoryEntryKind.VerificationAnswered => "bi-chat-left-text",
         HistoryEntryKind.QuoteIssued => "bi-receipt",
         HistoryEntryKind.DeliveryUpdate => "bi-truck",
+        HistoryEntryKind.CollectionChosen => "bi-signpost-split",
         _ => LostReportStatusDisplay.Icon(e.Status)
     };
 

@@ -595,6 +595,13 @@ namespace SkyBook.Web.Data.Migrations
                     b.Property<DateTime?>("ClosedAtUtc")
                         .HasColumnType("datetime2");
 
+                    b.Property<DateTime?>("CollectionChosenAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CollectionMethod")
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
                     b.Property<string>("Color")
                         .IsRequired()
                         .HasMaxLength(30)
