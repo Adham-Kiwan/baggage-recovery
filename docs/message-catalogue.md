@@ -36,6 +36,9 @@ Payloads are JSON (enums as strings). Messages are published as **persistent**, 
 | 4 | `VerificationAnswered` | `lostreport.verification.answered` | Passenger answers an ownership question | ReportId, VerificationId, Answer |
 | 5 | `DeliveryPaymentCompleted` | `payment.completed` | FakePay payment succeeds | ReportId, QuoteId, TransactionId, Amount, Currency, DeliveryAddress, ContactPhone |
 | 11 | `LostBagReportCancelled` | `lostreport.cancelled` | Passenger cancels their report (allowed before `Paid`) | ReportId, Reason (optional) |
+| 12 | `CollectionMethodChosen` | `lostreport.collection.chosen` | After verification, the passenger chooses airport pickup or home delivery (once) | ReportId, Method (`AirportPickup`/`HomeDelivery`), DeliveryAddress + ContactPhone (required for `HomeDelivery`) |
+| 13 | `DeliveryReceiptConfirmed` | `lostreport.delivery.confirmed` | The passenger confirms a `Delivered` bag arrived; BagTrace closes the case | ReportId |
+| 14 | `DeliveryProblemReported` | `lostreport.delivery.problem` | The passenger reports a problem with a `Delivered` bag; the case stays open | ReportId, Description |
 
 ## BagTrace → SkyBook (exchange `bagtrace.events`, queue `skybook.inbox`)
 
@@ -43,7 +46,7 @@ Payloads are JSON (enums as strings). Messages are published as **persistent**, 
 |---|---|---|---|---|
 | 6 | `LostReportStatusChanged` | `lostreport.status.changed` | Staff change a case status | ReportId, NewStatus, Note, ChangedBy |
 | 7 | `VerificationRequested` | `lostreport.verification.requested` | Staff found a potential match | ReportId, VerificationId, Question |
-| 8 | `DeliveryQuoteIssued` | `delivery.quote.issued` | Bag verified, delivery price set | ReportId, QuoteId, Amount, Currency, EstimatedDeliveryUtc, ExpiresAtUtc |
+| 8 | `DeliveryQuoteIssued` | `delivery.quote.issued` | Passenger chose home delivery; price set from their address | ReportId, QuoteId, Amount, Currency, EstimatedDeliveryUtc, ExpiresAtUtc |
 | 9 | `DeliveryStatusChanged` | `delivery.status.changed` | Courier dispatched / delivered | ReportId, DeliveryId, Status, CourierName, Note |
 | 10 | `LostReportClosed` | `lostreport.closed` | Case finished | ReportId, Resolution, Note |
 
