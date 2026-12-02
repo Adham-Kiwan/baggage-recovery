@@ -13,7 +13,7 @@
     </div>
     <div class="col-md-6">
         <label asp-for="BagType" class="form-label"></label>
-        <select asp-for="BagType" asp-items="Html.GetEnumSelectList<BagType>()" class="form-select">
+        <select asp-for="BagType" asp-items="OpsDisplay.Options<BagType>()" class="form-select">
             <option value="">Choose a type</option>
         </select>
         <span asp-validation-for="BagType" class="text-danger"></span>

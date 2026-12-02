@@ -27,8 +27,13 @@ public sealed class MatchingService(IFoundBagRepository bags, IConfiguration con
 
     public RankedBag Score(LostCase item, FoundBag bag)
     {
-        if (Equal(item.TagNumber, bag.TagNumber))
-            return new RankedBag(bag.Id, bag.Reference, 100, "Exact baggage tag +100", true);
+        var expectedTag = ReadableTag(item.TagNumber);
+        var foundTag = ReadableTag(bag.TagNumber);
+        if (expectedTag is not null && foundTag is not null && !Equal(expectedTag, foundTag))
+            return Describe(new RankedBag(bag.Id, bag.Reference, 0, "Conflicting baggage tags", false)
+                { ConflictingTag = true }, item, bag);
+        if (Equal(expectedTag, foundTag))
+            return Describe(new RankedBag(bag.Id, bag.Reference, 100, "Exact baggage tag +100", true), item, bag);
 
         var reasons = new List<string>();
         var score = 0;
@@ -45,12 +50,42 @@ public sealed class MatchingService(IFoundBagRepository bags, IConfiguration con
             Math.Abs((bag.FoundAtUtc.Date - item.FlightDateUtc.Date).Days) <= dateWindowDays)
             Add(15, $"Within {dateWindowDays} UTC days");
 
-        return new RankedBag(bag.Id, bag.Reference, score, string.Join(", ", reasons), false);
+        return Describe(new RankedBag(bag.Id, bag.Reference, score, string.Join(", ", reasons), false), item, bag);
 
         void Add(int points, string reason)
         {
             score += points;
             reasons.Add($"{reason} +{points}");
+        }
+    }
+
+    private static string? ReadableTag(string? value)
+    {
+        var tag = value?.Trim();
+        if (string.IsNullOrEmpty(tag) || !tag.Any(char.IsLetterOrDigit) ||
+            new[] { "unknown", "unreadable", "none", "n/a", "na" }.Contains(tag, StringComparer.OrdinalIgnoreCase))
+            return null;
+        return tag;
+    }
+
+    private static RankedBag Describe(RankedBag result, LostCase item, FoundBag bag)
+    {
+        var differences = new List<string>();
+        if (item.BagType != bag.BagType)
+            differences.Add($"Type: expected {OpsDisplay.Label(item.BagType)}");
+        Compare("Colour", item.Color, bag.Color);
+        Compare("Brand", item.Brand, bag.Brand);
+        return result with
+        {
+            HasPhoto = !string.IsNullOrEmpty(bag.PhotoFileName),
+            Attributes = $"{OpsDisplay.Label(bag.BagType)} · {bag.Color} · {bag.Brand ?? "Brand unknown"} · {bag.Location} · {bag.FoundAtUtc:yyyy-MM-dd} UTC · Tag {ReadableTag(bag.TagNumber) ?? "unavailable"}",
+            Mismatches = string.Join(" · ", differences)
+        };
+
+        void Compare(string label, string? expected, string? actual)
+        {
+            if (!string.IsNullOrWhiteSpace(expected) && !string.IsNullOrWhiteSpace(actual) && !Equal(expected, actual))
+                differences.Add($"{label}: expected {expected}");
         }
     }
 

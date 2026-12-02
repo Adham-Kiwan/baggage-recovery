@@ -7,7 +7,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace BagTrace.Web.Controllers;
 
 [Authorize(Roles = "Admin,Manager,Staff")]
-public class FoundBagsController(IFoundBagService bags, IBagImageAnalyzer analyzer) : Controller
+public class FoundBagsController(IFoundBagService bags, IBagImageAnalyzer analyzer, IBagPhotoStorage photos) : Controller
 {
     public async Task<IActionResult> Index([FromQuery] FoundBagList filters, CancellationToken cancellationToken)
     {
@@ -82,6 +82,28 @@ public class FoundBagsController(IFoundBagService bags, IBagImageAnalyzer analyz
         if (form.SuggestionConfidence is null)
             ViewData["AnalysisMessage"] = "Photo analysis is unavailable. You can enter the bag details manually.";
         return View(nameof(Edit), form);
+    }
+
+    [HttpPost, ValidateAntiForgeryToken, RequestSizeLimit(LocalBagPhotoStorage.MaxRequestBytes)]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> AnalyzeUpload(IFormFile? photo, bool photoReviewed, CancellationToken ct)
+    {
+        if (!photoReviewed || photo is null)
+            return BadRequest(new { message = "Choose a photo and confirm that it contains no passenger information." });
+
+        try
+        {
+            var image = await photos.OpenUploadAsync(photo, ct);
+            await using var upload = image.Content;
+            if (await analyzer.AnalyzeAsync(image, ct) is not { } suggestion)
+                return UnprocessableEntity(new { message = "Photo analysis is unavailable. Continue with manual entry." });
+
+            return Json(new { bagType = (int?)suggestion.BagType, suggestion.Color, suggestion.Brand, suggestion.Marks });
+        }
+        catch (InvalidBagPhotoException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
     }
 
     private static FoundBagForm BuildEditForm(FoundBagDetails bag) => new()

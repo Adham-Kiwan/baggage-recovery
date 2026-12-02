@@ -1,15 +1,16 @@
 @model CaseDetails
 <div class="d-flex flex-wrap align-items-center gap-2 mb-4">
-    <span class="badge text-bg-secondary" data-case-status="@Model.Summary.Status">@Model.Summary.Status</span>
-    <span class="text-body-secondary text-break">Report @Model.Summary.ReportId</span>
+    <span class="badge text-bg-@OpsDisplay.Tone(Model.Summary.Status)" data-case-status="@Model.Summary.Status">@OpsDisplay.Label(Model.Summary.Status)</span>
+    <span class="text-body-secondary ops-wrap">Report @Model.Summary.ReportId</span>
 </div>
+<p class="alert alert-secondary">@OpsDisplay.Next(Model.Summary.Status, Model.Recovery.Rounds.FirstOrDefault()?.Answer is not null, Model.Recovery)</p>
 <div class="row g-3 mb-4">
     <section class="col-lg-6">
         <div class="card h-100"><div class="card-body p-4">
             <h2 class="h5 mb-3">Passenger and flight</h2>
             <dl class="row mb-0">
                 <dt class="col-sm-5">Name</dt><dd class="col-sm-7">@Model.Summary.PassengerName</dd>
-                <dt class="col-sm-5">Email</dt><dd class="col-sm-7 text-break">@Model.PassengerEmail</dd>
+                <dt class="col-sm-5">Email</dt><dd class="col-sm-7 ops-wrap">@Model.PassengerEmail</dd>
                 <dt class="col-sm-5">Phone</dt><dd class="col-sm-7">@(Model.PassengerPhone ?? "—")</dd>
                 <dt class="col-sm-5">Flight</dt><dd class="col-sm-7">@Model.Summary.FlightNumber</dd>
                 <dt class="col-sm-5">Route</dt><dd class="col-sm-7">@Model.Summary.Origin → @Model.Summary.Destination</dd>
@@ -33,11 +34,11 @@
                         <span>Check-in pending</span>
                     }
                 </dd>
-                <dt class="col-sm-5">Type</dt><dd class="col-sm-7">@Model.BagType</dd>
+                <dt class="col-sm-5">Type</dt><dd class="col-sm-7">@OpsDisplay.Label(Model.BagType)</dd>
                 <dt class="col-sm-5">Color</dt><dd class="col-sm-7">@(Model.Color ?? "—")</dd>
                 <dt class="col-sm-5">Brand</dt><dd class="col-sm-7">@(Model.Brand ?? "—")</dd>
-                <dt class="col-sm-5">Last seen</dt><dd class="col-sm-7 text-break">@(Model.LastSeenLocation ?? "—")</dd>
-                <dt class="col-sm-5">Description</dt><dd class="col-sm-7 text-break">@Model.Description</dd>
+                <dt class="col-sm-5">Last seen</dt><dd class="col-sm-7 ops-wrap">@(Model.LastSeenLocation ?? "—")</dd>
+                <dt class="col-sm-5">Description</dt><dd class="col-sm-7 ops-wrap">@Model.Description</dd>
             </dl>
         </div></div>
     </section>
@@ -58,11 +59,11 @@
             @foreach (var entry in Model.History)
             {
                 <li class="list-group-item bg-transparent px-0">
-                    <strong>@entry.Status</strong>
-                    <span class="text-body-secondary ms-2">@entry.ChangedAtUtc.ToString("yyyy-MM-dd HH:mm:ss") UTC · @entry.ChangedBy</span>
+                    <span class="badge text-bg-@OpsDisplay.Tone(entry.Status)">@OpsDisplay.Label(entry.Status)</span>
+                    <span class="text-body-secondary ms-2">@entry.ChangedAtUtc.ToString("yyyy-MM-dd HH:mm:ss") UTC · @(string.IsNullOrWhiteSpace(entry.ChangedBy) ? "System" : entry.ChangedBy)</span>
                     @if (!string.IsNullOrWhiteSpace(entry.Note))
                     {
-                        <div class="text-break">@entry.Note</div>
+                        <div class="ops-wrap">@entry.Note</div>
                     }
                 </li>
             }

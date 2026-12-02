@@ -6,10 +6,20 @@
 <form method="post" asp-action="Create" enctype="multipart/form-data" class="card edit-card">
     <div class="card-body p-4">
         <partial name="_Fields" />
+        <fieldset data-photo-analysis="@Url.Action("AnalyzeUpload")" class="border rounded p-3 mb-3">
+            <legend class="float-none w-auto px-2 fs-6">Optional photo analysis</legend>
+            <div class="form-check mb-2">
+                <input id="analysis-consent" type="checkbox" class="form-check-input" />
+                <label for="analysis-consent" class="form-check-label">I reviewed the photo and confirm it contains no passenger information. Send it to Gemini for analysis.</label>
+            </div>
+            <button type="button" class="btn btn-outline-info" disabled>Analyze photo</button>
+            <p class="form-text mb-0" role="status"></p>
+        </fieldset>
         <button type="submit" class="btn btn-primary">Register bag</button>
         <a asp-action="Index" class="btn btn-outline-light">Cancel</a>
     </div>
 </form>
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
+    <script defer src="~/js/found-bag-analysis.js" asp-append-version="true"></script>
 }

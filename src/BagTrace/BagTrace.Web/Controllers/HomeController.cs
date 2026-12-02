@@ -20,8 +20,14 @@ public class HomeController(ICaseService cases) : Controller
     [HttpGet]
     public IActionResult Cases() => RedirectToAction("Index", "Cases");
 
-    [Authorize(Roles = "Admin,Manager")]
-    public IActionResult Reports() => View();
+    [AllowAnonymous]
+    [Route("Home/StatusCodePage")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public IActionResult StatusCodePage(int code)
+    {
+        Response.StatusCode = code is >= 400 and <= 599 ? code : 404;
+        return View(Response.StatusCode);
+    }
 
     [AllowAnonymous]
     [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]

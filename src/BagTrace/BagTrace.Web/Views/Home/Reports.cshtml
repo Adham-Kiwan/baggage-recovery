@@ -1,7 +1,99 @@
+@model OperationsReport
 @{
-    ViewData["Title"] = "Reports";
+    ViewData["Title"] = "Operations reports";
+    var filter = (ReportFilter)ViewData["Filter"]!;
 }
-<h1 class="h2 mb-4">Reports</h1>
-<div class="card">
-    <div class="card-body p-4 text-body-secondary">Operational reports will be available in a later milestone.</div>
-</div>
+<h1 class="h2 mb-3">Operations reports</h1>
+<form asp-action="Index" method="get" class="card card-body mb-4" data-report-filter>
+    <div asp-validation-summary="All" class="text-danger" role="alert"></div>
+    <div class="d-flex flex-wrap align-items-end gap-3">
+        <div><label for="From" class="form-label">From (UTC)</label>
+            @Html.TextBox("From", filter.From?.ToString("yyyy-MM-dd"), new { type = "date", @class = "form-control" })</div>
+        <div><label for="Through" class="form-label">Through (UTC)</label>
+            @Html.TextBox("Through", filter.Through?.ToString("yyyy-MM-dd"), new { type = "date", @class = "form-control" })</div>
+        <button class="btn btn-primary">Apply dates</button>
+        <a asp-action="Index" class="btn btn-outline-light">Clear</a>
+    </div>
+</form>
+@if (Model is { } report)
+{
+    var from = filter.From?.ToString("yyyy-MM-dd");
+    var through = filter.Through?.ToString("yyyy-MM-dd");
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+        <p class="text-body-secondary mb-0 me-auto">@filter.Period</p>
+        <a asp-action="Export" asp-route-format="pdf" asp-route-from="@from" asp-route-through="@through" class="btn btn-outline-light">Download PDF</a>
+        <a asp-action="Export" asp-route-format="xlsx" asp-route-from="@from" asp-route-through="@through" class="btn btn-outline-light">Download Excel</a>
+    </div>
+    <div class="row row-cols-2 row-cols-lg-4 g-3 mb-3">
+        <div class="col"><div class="card card-body h-100"><span>Cases received</span><strong class="fs-3">@report.Cases</strong></div></div>
+        <div class="col"><div class="card card-body h-100"><span>Match rate</span><strong class="fs-3">@(report.MatchRate is { } rate ? $"{rate:0.0}%" : "—")</strong><small>@report.Matched / @report.Cases cases</small></div></div>
+        <div class="col"><div class="card card-body h-100"><span>Successful recoveries</span><strong class="fs-3">@report.Recoveries</strong><small>Pickup @report.Pickups · Delivery @report.Deliveries</small></div></div>
+        <div class="col"><div class="card card-body h-100"><span>Average recovery time</span><strong class="fs-3">@(report.AverageHours is { } hours ? $"{hours:0.0} h" : "—")</strong><small>@report.TimedRecoveries timed recoveries</small></div></div>
+    </div>
+    <section class="card card-body mb-3">
+        <h2 class="h5">Delivery revenue</h2>
+        <p class="text-body-secondary">@OperationsReport.RevenueDefinition</p>
+        @if (report.Revenue.Count == 0)
+        {
+            <p class="mb-0">No payments in this period.</p>
+        }
+        else
+        {
+            <table class="table table-sm mb-0">
+                <thead><tr><th>Currency</th><th class="text-end">Payments</th><th class="text-end">Amount</th></tr></thead>
+                <tbody>
+                    @foreach (var item in report.Revenue)
+                    {
+                        <tr><td>@(string.IsNullOrWhiteSpace(item.Currency) ? "Unknown" : item.Currency)</td><td class="text-end">@item.Payments</td><td class="text-end">@item.Amount.ToString("N2")</td></tr>
+                    }
+                </tbody>
+            </table>
+        }
+    </section>
+    <p class="text-body-secondary">@OperationsReport.CaseDefinition @OperationsReport.RecoveryDefinition</p>
+    @if (report.Cases == 0)
+    {
+        <p class="card card-body">No cases received in this period.</p>
+    }
+    else
+    {
+        <div class="row row-cols-1 row-cols-xl-2 g-3 mb-3">
+            @foreach (var group in new[] { ("Cases per receipt day", report.Daily), ("Current case status", report.Statuses), ("Top flights", report.Flights), ("Top routes", report.Routes) })
+            {
+                <section class="col"><div class="card card-body h-100">
+                    <h2 class="h5">@group.Item1</h2>
+                    @if (group.Item2 == report.Daily || group.Item2 == report.Statuses)
+                    {
+                        <div class="report-chart"><canvas aria-hidden="true" data-report-chart></canvas></div>
+                    }
+                    <details open="@(group.Item2 != report.Daily && group.Item2 != report.Statuses)">
+                        <summary>Show counts</summary>
+                        <table class="table table-sm mb-0">
+                            <thead><tr><th>@group.Item1</th><th class="text-end">Cases</th></tr></thead>
+                            <tbody>
+                                @foreach (var item in group.Item2)
+                                {
+                                    var status = Enum.GetValues<LostReportStatus>().FirstOrDefault(x => OpsDisplay.Label(x) == item.Label);
+                                    <tr><td>
+                                        @if (group.Item2 == report.Statuses)
+                                        {
+                                            <span class="badge text-bg-@OpsDisplay.Tone(status)">@item.Label</span>
+                                        }
+                                        else
+                                        {
+                                            @item.Label
+                                        }
+                                    </td><td class="text-end">@item.Count</td></tr>
+                                }
+                            </tbody>
+                        </table>
+                    </details>
+                </div></section>
+            }
+        </div>
+    }
+}
+@section Scripts {
+    <script defer src="~/lib/chart.js/chart.umd.min.js" asp-append-version="true"></script>
+    <script defer src="~/js/reports.js" asp-append-version="true"></script>
+}

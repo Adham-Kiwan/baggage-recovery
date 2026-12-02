@@ -28,14 +28,25 @@
         }
         else
         {
-            <ol class="list-group list-group-numbered">
+            <p class="text-body-secondary">Scores rank candidates. Confirm ownership before releasing the bag.</p>
+            <ol class="list-group">
             @foreach (var candidate in recovery.Candidates)
             {
                 <li class="list-group-item d-flex flex-wrap gap-2 align-items-center">
-                    <div class="me-auto">
+                    @if (candidate.HasPhoto)
+                    {
+                        <img src="@Url.Action("Photo", "FoundBags", new { id = candidate.BagId })"
+                            alt="Photo of @candidate.Reference" class="candidate-photo rounded" loading="lazy" />
+                    }
+                    <div class="me-auto ops-wrap">
                         <a asp-controller="FoundBags" asp-action="Details" asp-route-id="@candidate.BagId">@candidate.Reference</a>
                         <strong class="ms-2">@candidate.Score / 100</strong>
+                        <div>@candidate.Attributes</div>
                         <div class="text-body-secondary">@candidate.Reasons</div>
+                        @if (!string.IsNullOrEmpty(candidate.Mismatches))
+                        {
+                            <div class="text-warning">Differences · @candidate.Mismatches</div>
+                        }
                     </div>
                     <form asp-action="Decide" asp-route-id="@id" method="post" class="d-flex gap-2">
                         <input type="hidden" name="BagId" value="@candidate.BagId" />
@@ -86,7 +97,7 @@
 }
 @if (status is LostReportStatus.Verified or LostReportStatus.AwaitingPayment or LostReportStatus.ReadyForPickup
         or LostReportStatus.Paid or LostReportStatus.OutForDelivery or LostReportStatus.Delivered
-    || recovery.Quotes.Count > 0)
+    || recovery.Quotes.Count > 0 || recovery.Delivery is not null)
 {
     <section class="card mb-3"><div class="card-body p-4">
         <h2 class="h5">Collection and delivery</h2>
@@ -168,8 +179,34 @@
         }
         @if (recovery.Delivery is { } delivery)
         {
-            <p class="text-break"><strong>@delivery.Status</strong> · @delivery.Fee.ToString("0.00") @delivery.Currency · @delivery.CourierName<br />
-                @delivery.Address · @delivery.Phone</p>
+            @if (delivery.PaidAtUtc is { } paid)
+            {
+                <div class="alert alert-success ops-wrap">
+                    <strong>Payment confirmed · @delivery.Fee.ToString("N2") @delivery.Currency</strong>
+                    <div>@paid.ToString("yyyy-MM-dd HH:mm") UTC</div>
+                    @if (!string.IsNullOrWhiteSpace(delivery.TransactionId))
+                    {
+                        <div>Transaction @delivery.TransactionId</div>
+                    }
+                </div>
+            }
+            <div class="ops-wrap mb-3">
+                <strong>Delivery status</strong>
+                <span class="badge text-bg-@(delivery.Status switch { "Delivered" => "success", "Failed" => "danger", _ => "info" })">@delivery.Status</span>
+                @if (!string.IsNullOrWhiteSpace(delivery.CourierName))
+                {
+                    <div>Courier · @delivery.CourierName</div>
+                }
+                @if (delivery.EstimatedDeliveryUtc != default)
+                {
+                    <div>Estimated arrival · @delivery.EstimatedDeliveryUtc.ToString("yyyy-MM-dd HH:mm") UTC</div>
+                }
+                @if (delivery.DeliveredAtUtc is { } delivered)
+                {
+                    <div>Delivered at · @delivered.ToString("yyyy-MM-dd HH:mm") UTC</div>
+                }
+                <div>@delivery.Address</div><div>@delivery.Phone</div>
+            </div>
             @if (status is LostReportStatus.Paid or LostReportStatus.OutForDelivery)
             {
                 <form asp-action="Fulfill" asp-route-id="@id" method="post">
