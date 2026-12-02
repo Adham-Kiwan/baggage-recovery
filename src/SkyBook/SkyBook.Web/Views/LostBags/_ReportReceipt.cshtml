@@ -1,0 +1,65 @@
+@model SkyBook.Web.Models.ViewModels.LostBagReportDetailsViewModel
+@*
+    SB-27 (D-015): once BagTrace marks the bag delivered, the passenger confirms receipt (BagTrace then closes the case) or
+    reports a problem (the case stays open; staff re-dispatch or a manager resolves it). The rules are re-checked on POST.
+*@
+@if (Model.ShowReceiptCard)
+{
+    <div class="card border-0 shadow-sm mb-4 @(Model.CanConfirmReceipt ? "border-start border-4 border-warning" : "")" id="receipt-card">
+        <div class="card-body">
+            <h2 class="h5 mb-3"><i class="bi bi-house-check me-2 text-brand" aria-hidden="true"></i>Did you receive your bag?</h2>
+            @if (Model.ReceiptConfirmedAtUtc is { } confirmedAt)
+            {
+                <div class="alert alert-success small mb-0" role="status">
+                    <i class="bi bi-check-circle me-1" aria-hidden="true"></i>You confirmed receipt on @confirmedAt.ToString("dd MMM yyyy HH:mm") UTC.
+                    The baggage team is closing your case.
+                </div>
+            }
+            else
+            {
+                @if (Model.DeliveryProblemReportedAtUtc is { } problemAt)
+                {
+                    <div class="alert alert-warning small" role="status">
+                        <i class="bi bi-exclamation-octagon me-1" aria-hidden="true"></i>You reported a problem on @problemAt.ToString("dd MMM yyyy HH:mm") UTC:
+                        <span class="text-break">“@Model.DeliveryProblemDescription”</span>. The baggage team will contact you.
+                    </div>
+                }
+                <p class="small text-muted">The courier marked your bag as delivered. Please tell us whether it arrived safely.</p>
+                <div class="d-flex flex-wrap gap-2">
+                    @if (Model.CanConfirmReceipt)
+                    {
+                        <form asp-action="ConfirmReceipt" method="post">
+                            <input type="hidden" name="ReportId" value="@Model.ReportId" />
+                            <button type="submit" class="btn btn-success btn-sm js-submit-once">
+                                <i class="bi bi-check2 me-1" aria-hidden="true"></i>Yes, I received my bag
+                            </button>
+                        </form>
+                    }
+                    @if (Model.CanReportDeliveryProblem)
+                    {
+                        <button class="btn btn-outline-danger btn-sm" type="button" data-bs-toggle="collapse" data-bs-target="#problem-form"
+                                aria-expanded="false" aria-controls="problem-form">
+                            <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>Report a problem
+                        </button>
+                    }
+                </div>
+                @if (Model.CanReportDeliveryProblem)
+                {
+                    var hasErrors = !ViewData.ModelState.IsValid && ViewData.ModelState.Keys.Any(k => k.StartsWith("ProblemForm"));
+                    <div class="collapse mt-3 @(hasErrors ? "show" : "")" id="problem-form">
+                        <form asp-action="ReportDeliveryProblem" method="post" novalidate data-preserve-input>
+                            <input type="hidden" asp-for="ProblemForm.ReportId" />
+                            <div class="mb-2">
+                                <label asp-for="ProblemForm.Description" class="form-label small"></label>
+                                <textarea asp-for="ProblemForm.Description" class="form-control form-control-sm" rows="3" maxlength="500"
+                                          placeholder="e.g. Nothing arrived, the bag is damaged, it isn't my bag…"></textarea>
+                                <span asp-validation-for="ProblemForm.Description" class="text-danger small"></span>
+                            </div>
+                            <button type="submit" class="btn btn-danger btn-sm js-submit-once">Send to the baggage team</button>
+                        </form>
+                    </div>
+                }
+            }
+        </div>
+    </div>
+}

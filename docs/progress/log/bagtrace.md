@@ -1,5 +1,29 @@
 # BagTrace session log
 
+## 2026-12-02 · Joint review follow-ups (BT-20, BT-21) · done (implemented by Adham's session, D-017)
+
+- **Branch:** `feature/general-project-fix`, commits `BT-20: …` and `BT-21: …` (SkyBook halves SB-26/27 on the same branch).
+- **BT-20:** `LostCase.CollectionMethod/CollectionChosenAtUtc/DeliveryAddress/DeliveryContactPhone` (migration `AddCollectionChoice`),
+  `CollectionMethodChosenHandler` → `CaseRecoveryService.ChooseCollectionAsync` (accepted once at Verified/AwaitingPayment, logged and ignored
+  otherwise). `PreparePickup` needs an AirportPickup choice, `QuoteAsync`/`CanQuote` and `PayAsync` need HomeDelivery. The case page shows
+  "Passenger's choice" and the address above the quote form. Fixed: a quote without expiry can now be replaced.
+- **BT-21:** `ReceiptConfirmedAtUtc`, `DeliveryProblem`, `DeliveryProblemReportedAtUtc` (migration `AddDeliveryReceipt`).
+  `DeliveryReceiptConfirmedHandler` → `ConfirmReceiptAsync` closes the case through the existing `CloseAsync` (bag Returned,
+  `LostReportClosed(Delivered)`). `DeliveryProblemReportedHandler` → `ReportProblemAsync` stores the problem (history row, live refresh).
+  New `FulfillmentAction.Redispatch` (delivery Dispatched again, case OutForDelivery). `CloseDelivery` left the Staff `Fulfill` form and became
+  `CasesController.CloseDelivery`, `[Authorize(Roles = "Admin,Manager")]`, with a mandatory reason.
+- **Verified (IC-5, fresh Docker stack):** refuses pickup/quote before a choice (422), pickup choice → only pickup, delivery choice → only quote,
+  address reaches the Delivery, staff POST to `CloseDelivery` → access denied, manager without reason → 400, with reason → Closed in both apps,
+  problem → re-dispatch → delivered → passenger confirms → auto-closed. Queues and DLQs empty.
+
+### Defense notes (for Hassan)
+- **Handlers never throw on business rules:** a choice/confirmation that doesn't fit the case state is logged and acked, because a retry
+  could never make it valid; only real failures throw and go through retry → DLQ.
+- **Choice-gated actions:** the guard sits in the service (`CanPreparePickup`, `CanQuote`, `PayAsync`), not only in the view, so a forged
+  POST gets 422 just like a hidden button.
+- **Closure is still BagTrace's:** the passenger's confirmation triggers the same `CloseAsync` staff used before (frees the found bag,
+  publishes `LostReportClosed`); the manager override is a separate action protected by role, with the reason stored in history.
+
 ## 2026-11-29 · M4 manual browser acceptance approved by Planning
 
 - Uploaded a red suitcase photo. Genuine Gemini analysis returned suggestions. Staff reviewed them, saved them and confirmed persistence.

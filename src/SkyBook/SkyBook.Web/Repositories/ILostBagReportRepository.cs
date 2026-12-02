@@ -1,3 +1,4 @@
+using BaggageRecovery.Contracts;
 using SkyBook.Web.Models.Entities;
 
 namespace SkyBook.Web.Repositories;
@@ -23,8 +24,11 @@ public interface ILostBagReportRepository
     /// <summary>All bags of the user's confirmed bookings, with booking + flight (for the "which bag?" dropdown).</summary>
     Task<List<CheckedBag>> ListBagsForUserAsync(string userId, CancellationToken ct = default);
 
-    /// <summary>Ids of the bags that currently have an open (not final) report.</summary>
-    Task<HashSet<Guid>> GetBagIdsWithOpenReportAsync(IEnumerable<Guid> bagIds, CancellationToken ct = default);
+    /// <summary>
+    /// SB-25: for each bag, the report that decides what the passenger may do with it (see
+    /// <see cref="Services.LostReportRules.MostRelevant"/>). Bags never reported are missing from the dictionary.
+    /// </summary>
+    Task<Dictionary<Guid, BagReportSummary>> GetReportSummariesForBagsAsync(IEnumerable<Guid> bagIds, CancellationToken ct = default);
 
     void Add(LostBagReport report);
     void AddHistory(ReportStatusHistory entry);
@@ -47,3 +51,6 @@ public interface ILostBagReportRepository
 
     void AddDeliveryUpdate(DeliveryUpdate update);
 }
+
+/// <summary>SB-25: the few report columns needed to decide which action a bag offers (no tracking, no children).</summary>
+public sealed record BagReportSummary(Guid ReportId, Guid BagId, LostReportStatus Status, ReportResolution? Resolution, DateTime CreatedAtUtc);

@@ -46,3 +46,12 @@ public enum ReportResolution
     Unrecoverable,
     CancelledByPassenger
 }
+
+/// <summary>How the passenger wants to get a verified bag back (chosen in SkyBook, D-014).</summary>
+public enum CollectionMethod
+{
+    /// <summary>Free: the passenger collects the bag at the destination airport desk (ID + tag check).</summary>
+    AirportPickup,
+    /// <summary>Paid: a courier brings the bag to the address the passenger gave; staff price it from that address.</summary>
+    HomeDelivery
+}

@@ -1,0 +1,81 @@
+@model SkyBook.Web.Models.ViewModels.LostBagReportDetailsViewModel
+@using BaggageRecovery.Contracts
+@*
+    SB-26 (D-014): after verification the passenger chooses how to get the bag back. Shown as a form while
+    LostReportRules.CanChooseCollection allows it (checked again on POST), then as a short "You chose…" summary while the
+    baggage team acts on it. Home delivery needs the address first, so staff can price the delivery for the real destination.
+*@
+@if (Model.CanChooseCollection && !Model.IsFinal)
+{
+    var deliverySelected = Model.CollectionForm.Method == CollectionMethod.HomeDelivery;
+    <div class="card border-0 shadow-sm mb-4 border-start border-4 border-warning" id="collection-card">
+        <div class="card-body">
+            <h2 class="h5 mb-1"><i class="bi bi-signpost-split me-2 text-brand" aria-hidden="true"></i>How do you want to get your bag back?</h2>
+            <p class="small text-muted mb-3">Your ownership is confirmed. Choose once; the baggage team acts on your choice.</p>
+            <form asp-action="ChooseCollection" method="post" novalidate data-preserve-input class="js-collection-form">
+                <input type="hidden" asp-for="CollectionForm.ReportId" />
+                <div asp-validation-summary="ModelOnly" class="text-danger small"></div>
+                <div class="list-group mb-2" role="radiogroup" aria-label="Collection method">
+                    <label class="list-group-item d-flex gap-3 align-items-start">
+                        <input class="form-check-input mt-1 js-collection-method" type="radio" asp-for="CollectionForm.Method"
+                               value="@CollectionMethod.AirportPickup" />
+                        <span>
+                            <span class="fw-semibold"><i class="bi bi-shop me-1" aria-hidden="true"></i>Airport pickup</span>
+                            <span class="badge text-bg-success ms-1">Free</span>
+                            <span class="d-block small text-muted">Collect it at the baggage desk in the arrivals hall of @Model.DestinationAirport with your ID and tag.</span>
+                        </span>
+                    </label>
+                    <label class="list-group-item d-flex gap-3 align-items-start">
+                        <input class="form-check-input mt-1 js-collection-method" type="radio" asp-for="CollectionForm.Method"
+                               value="@CollectionMethod.HomeDelivery" />
+                        <span>
+                            <span class="fw-semibold"><i class="bi bi-truck me-1" aria-hidden="true"></i>Home delivery</span>
+                            <span class="badge text-bg-warning ms-1">Paid</span>
+                            <span class="d-block small text-muted">A courier brings it to your address. The baggage team sends a quote (fee and arrival date) for that address.</span>
+                        </span>
+                    </label>
+                </div>
+                <span asp-validation-for="CollectionForm.Method" class="text-danger small d-block mb-2"></span>
+
+                <div class="js-delivery-fields @(deliverySelected ? "" : "d-none")">
+                    <div class="mb-2">
+                        <label asp-for="CollectionForm.DeliveryAddress" class="form-label small"></label>
+                        <textarea asp-for="CollectionForm.DeliveryAddress" class="form-control form-control-sm" rows="2" maxlength="300"
+                                  autocomplete="street-address" placeholder="e.g. 12 Rue Clemenceau, Hamra, Beirut 1103, Lebanon"></textarea>
+                        <span asp-validation-for="CollectionForm.DeliveryAddress" class="text-danger small"></span>
+                    </div>
+                    <div class="mb-3">
+                        <label asp-for="CollectionForm.ContactPhone" class="form-label small"></label>
+                        <input asp-for="CollectionForm.ContactPhone" class="form-control form-control-sm" maxlength="20" autocomplete="tel" />
+                        <span asp-validation-for="CollectionForm.ContactPhone" class="text-danger small"></span>
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-primary w-100 js-submit-once">
+                    <i class="bi bi-check2 me-1" aria-hidden="true"></i>Confirm my choice
+                </button>
+            </form>
+        </div>
+    </div>
+}
+else if (Model.ShowCollectionSummary)
+{
+    <div class="card border-0 shadow-sm mb-4" id="collection-summary">
+        <div class="card-body">
+            <h2 class="h6 mb-2"><i class="bi bi-signpost-split me-2 text-brand" aria-hidden="true"></i>Your choice</h2>
+            @if (Model.CollectionMethod == CollectionMethod.AirportPickup)
+            {
+                <p class="small mb-0"><i class="bi bi-shop me-1" aria-hidden="true"></i><strong>Airport pickup</strong> at @Model.DestinationAirport (free).
+                    You'll be told as soon as your bag is at the desk.</p>
+            }
+            else
+            {
+                <p class="small mb-1"><i class="bi bi-truck me-1" aria-hidden="true"></i><strong>Home delivery</strong> to:</p>
+                <p class="small text-break mb-0">@Model.DeliveryAddress</p>
+            }
+            @if (Model.CollectionChosenAtUtc is { } at)
+            {
+                <div class="small text-muted mt-1">Chosen @at.ToString("dd MMM yyyy HH:mm") UTC</div>
+            }
+        </div>
+    </div>
+}

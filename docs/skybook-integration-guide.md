@@ -24,7 +24,8 @@ docker compose up --build -d sqlserver rabbitmq skybook     # SkyBook on http://
 | RabbitMQ UI | http://localhost:15672 (`baggage` / `baggage_dev_pw`) |
 
 To file a lost report as the passenger: **Lost Bags → Report a lost bag → pick SB100001 or SB100002 → Send report**.
-A bag can have one open report at a time; a closed/cancelled report frees it again. The report page updates live (SignalR):
+A bag can have one open report at a time. Only a **cancelled** report frees it for a new one; once its case is `Closed` or
+`Rejected` the bag shows "View recovery details" / "View report" instead (D-016). The report page updates live (SignalR):
 keep it open while BagTrace sends messages.
 
 New passenger accounts (Register) start with no trips. To report one of their bags, book a flight, check in a bag, and the
@@ -60,7 +61,10 @@ All of them carry `ReportId` (= SkyBook's `LostBagReport.Id`, a Guid SkyBook gen
 | `LostBagReportUpdated` | `lostreport.updated` | Passenger edits the details (only before `Verified`) | Update the case description/attributes (re-run matching). |
 | `LostBagReportCancelled` | `lostreport.cancelled` | Passenger cancels (only before `Paid`) | Mark the case `Cancelled`; send nothing more for it. |
 | `VerificationAnswered` | `lostreport.verification.answered` | Passenger answers your question (once per VerificationId) | Show the answer to staff; then verify or reject. |
-| `DeliveryPaymentCompleted` | `payment.completed` | FakePay payment succeeded (exactly once per report) | Create the Delivery (address, phone, fee); start the courier flow. |
+| `CollectionMethodChosen` | `lostreport.collection.chosen` | After `Verified`, the passenger chooses `AirportPickup` or `HomeDelivery` (once; also accepted at `AwaitingPayment`). `deliveryAddress` + `contactPhone` are set for `HomeDelivery` | Store the choice. Pickup → staff mark it ready; delivery → staff quote for **that address** (D-014). |
+| `DeliveryPaymentCompleted` | `payment.completed` | FakePay payment succeeded (exactly once per report). Address/phone = the ones from the choice | Create the Delivery (address, phone, fee); start the courier flow. |
+| `DeliveryReceiptConfirmed` | `lostreport.delivery.confirmed` | At `Delivered`, the passenger confirms the bag arrived (once) | Close the case → `LostReportClosed(Delivered)` (D-015). |
+| `DeliveryProblemReported` | `lostreport.delivery.problem` | At `Delivered`, the passenger reports a problem (`description`, one open problem at a time) | Keep the case open; re-dispatch (→ `OutForDelivery`) or a Manager/Admin closes it with a note. |
 
 Real payloads captured from SkyBook (only the ids differ each time):
 
@@ -123,8 +127,9 @@ What the passenger sees per status (so your staff know what to expect):
 | Status | Passenger can… |
 |---|---|
 | `Submitted`, `Received`, `Searching`, `PotentialMatch`, `AwaitingVerification` | edit details, cancel |
-| `Verified`, `AwaitingPayment` | cancel, pay the latest valid quote |
-| `Paid`, `OutForDelivery`, `Delivered` | nothing (delivery under way) |
+| `Verified`, `AwaitingPayment` | cancel; choose pickup or home delivery (once, with the address for delivery); pay the latest valid quote **only after choosing home delivery** |
+| `Paid`, `OutForDelivery` | nothing (delivery under way) |
+| `Delivered` | confirm receipt, or report a problem (cleared when you send the next status, e.g. a re-dispatch) |
 | `ReadyForPickup` | see pickup instructions (desk at the destination airport, bring ID + tag) |
 | `Closed`, `Rejected`, `Cancelled` | nothing (read-only) |
 
@@ -168,16 +173,21 @@ In every step "→ SkyBook" means BagTrace publishes it, "← SkyBook" means Sky
    with a **new** VerificationId.
 
 **IC-3 · Payment and delivery**
-1. → `LostReportStatusChanged(Verified)` → `DeliveryQuoteIssued { quoteId: <new>, amount: 25.00, currency: "EUR", estimatedDeliveryUtc, expiresAtUtc }`
+0. → `LostReportStatusChanged(Verified)` ← `CollectionMethodChosen { method: "HomeDelivery", deliveryAddress, contactPhone }`
+   (or `"AirportPickup"`, see below). Don't quote before the passenger chose home delivery.
+1. → `DeliveryQuoteIssued { quoteId: <new>, amount: 25.00, currency: "EUR", estimatedDeliveryUtc, expiresAtUtc }`
    → `LostReportStatusChanged(AwaitingPayment)`.
 2. Passenger pays with FakePay (test card `4242 4242 4242 4242`, any future expiry, any 3-digit CVC; `4000 0000 0000 0002` = declined)
    ← `DeliveryPaymentCompleted { quoteId, transactionId: "FP_…", amount, currency, deliveryAddress, contactPhone }`. SkyBook shows `Paid` itself;
    sending `LostReportStatusChanged(Paid)` as well is harmless.
 3. → `LostReportStatusChanged(OutForDelivery)` + `DeliveryStatusChanged { deliveryId, status: "Dispatched", courierName }`.
 4. → `DeliveryStatusChanged(Delivered)` + `LostReportStatusChanged(Delivered)`.
-5. → `LostReportClosed { resolution: "Delivered", note }` → both apps end `Closed`.
-   - Quote expired before payment? Send a **new** `DeliveryQuoteIssued` (new QuoteId).
-   - Pickup instead of delivery: `Verified` → `LostReportStatusChanged(ReadyForPickup)` → `LostReportClosed(PickedUp)`.
+5. Passenger confirms ← `DeliveryReceiptConfirmed` → `LostReportClosed { resolution: "Delivered", note }` → both apps end `Closed`.
+   - Problem instead ← `DeliveryProblemReported { description }` → re-dispatch: `DeliveryStatusChanged(Dispatched)` +
+     `LostReportStatusChanged(OutForDelivery)`, then back to step 4. No answer at all: a Manager/Admin sends `LostReportClosed` with a note.
+   - Quote expired (or had no expiry) before payment? Send a **new** `DeliveryQuoteIssued` (new QuoteId).
+   - Pickup instead of delivery: `Verified` ← `CollectionMethodChosen(AirportPickup)` → `LostReportStatusChanged(ReadyForPickup)` →
+     `LostReportClosed(PickedUp)` (staff check ID and tag at the desk; no online confirmation).
    - Can't be found: `LostReportStatusChanged(Rejected)` with a note, or `LostReportClosed(Unrecoverable)`.
 
 **IC-4 · Failure demo:** publish a bad message (e.g. body `{"reportId": "oops"}`) → it lands in the DLQ, visible in the RabbitMQ UI and on Diagnostics.

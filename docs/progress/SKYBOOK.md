@@ -95,5 +95,19 @@ Owner: Adham Kiwan. Only SkyBook sessions edit this file. Format: see `docs/prog
     buttons again without reload (today the live update only removes buttons; a reload shows them). Found in M3.
   - Notes: done 2026-11-22. After any push the report page re-fetches `/LostBags/Live/{id}` (server-rendered fragment), so Edit/Cancel reappear when allowed; typed input is kept. Verified Verified → Searching live.
 
+## M5b · Joint review follow-ups (Codex review on Hassan's laptop, 2026-12-02)
+- [x] **SB-25** One lost-bag action per bag (D-016) · deps: none
+  - Accept: trip page + choose-bag page show Report / Track report / View recovery details / View report / Report again (only after Cancelled);
+    the server refuses a new report for a bag whose case is Closed or Rejected; ReadyForPickup cancel message no longer says "paid".
+  - Notes: done 2026-12-02. `LostReportRules.MostRelevant/ReportStateOf/WhyCannotReport`, partial `_BagReportAction`; no migration (service check + existing filtered index). Verified in IC-5.
+- [x] **SB-26** Passenger chooses airport pickup or home delivery (D-014) · deps: SH-20
+  - Accept: at Verified (or AwaitingPayment without a choice) the report page asks once; delivery needs address + phone (server + client);
+    publishes `CollectionMethodChosen`; the pay button no longer asks for the address (FakePay copies it); a pickup choice hides the quote.
+  - Notes: done 2026-12-02. `ChooseCollectionAsync`, `_ReportCollection`, `RequiredIfAttribute` + `requiredif` adapter, live refresh keeps radio choices. Migration `AddCollectionChoice`. Verified in IC-5 + browser.
+- [x] **SB-27** Passenger confirms receipt or reports a delivery problem (D-015) · deps: SB-26
+  - Accept: at Delivered, "Yes, I received my bag" → `DeliveryReceiptConfirmed`; "Report a problem" (10–500 chars, one open at a time) →
+    `DeliveryProblemReported`; the problem clears when BagTrace sends the next status; Closed arrives from BagTrace.
+  - Notes: done 2026-12-02. `_ReportReceipt`, `ConfirmReceiptAsync`/`ReportDeliveryProblemAsync`. Migration `AddDeliveryReceipt`. Verified in IC-5.
+
 ## M6 · Delivery
 - [ ] **SB-22** SkyBook screenshots + feature list for the final docs (feeds SH-14)

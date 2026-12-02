@@ -23,6 +23,8 @@
         }
         @* Things the passenger can act on (question, quote/payment, pickup) come first, so they're visible on a phone. *@
         <partial name="_ReportVerification" model="Model" />
+        <partial name="_ReportCollection" model="Model" />
+        <partial name="_ReportReceipt" model="Model" />
         <partial name="_ReportDelivery" model="Model" />
         <div class="card border-0 shadow-sm mb-4">
             <div class="card-body">
@@ -36,7 +38,7 @@
 
                 <div class="alert alert-info small d-flex gap-2 mb-3" role="status">
                     <i class="bi bi-lightbulb" aria-hidden="true"></i>
-                    <span id="report-hint">@LostReportStatusDisplay.NextStepHint(Model.Status)</span>
+                    <span id="report-hint">@Model.NextStepHint</span>
                 </div>
 
                 <dl class="row small mb-0">

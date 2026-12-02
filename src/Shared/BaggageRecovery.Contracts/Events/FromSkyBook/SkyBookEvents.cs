@@ -83,3 +83,41 @@ public sealed record LostBagReportCancelled : IntegrationEvent
     /// <summary>Optional free text from the passenger ("found it at home"). Null when not given.</summary>
     public string? Reason { get; init; }
 }
+
+/// <summary>
+/// After ownership is verified, the passenger chose how to get the bag back (D-014). Sent once per report, while the
+/// status is Verified (or AwaitingPayment for reports quoted before this message existed). For HomeDelivery the address
+/// and phone are required, so staff can price the delivery and estimate the arrival from the real destination.
+/// CorrelationId = ReportId.
+/// </summary>
+[RoutingKey("lostreport.collection.chosen")]
+public sealed record CollectionMethodChosen : IntegrationEvent
+{
+    public required Guid ReportId { get; init; }
+    public required CollectionMethod Method { get; init; }
+    /// <summary>Required when Method = HomeDelivery; null for AirportPickup.</summary>
+    public string? DeliveryAddress { get; init; }
+    /// <summary>Required when Method = HomeDelivery; null for AirportPickup.</summary>
+    public string? ContactPhone { get; init; }
+}
+
+/// <summary>
+/// The passenger confirmed in SkyBook that the delivered bag arrived (D-015). BagTrace closes the case
+/// (LostReportClosed, resolution Delivered). Only sent while the report is Delivered. CorrelationId = ReportId.
+/// </summary>
+[RoutingKey("lostreport.delivery.confirmed")]
+public sealed record DeliveryReceiptConfirmed : IntegrationEvent
+{
+    public required Guid ReportId { get; init; }
+}
+
+/// <summary>
+/// The passenger reported a problem with a delivery marked Delivered (not received, damaged, wrong bag...) (D-015).
+/// BagTrace keeps the case open so staff can re-dispatch or a Manager/Admin can close it with a note. CorrelationId = ReportId.
+/// </summary>
+[RoutingKey("lostreport.delivery.problem")]
+public sealed record DeliveryProblemReported : IntegrationEvent
+{
+    public required Guid ReportId { get; init; }
+    public required string Description { get; init; }
+}

@@ -77,13 +77,8 @@
                             {
                                 <div class="small text-muted">@bag.Description</div>
                             }
-                            @* Lost-bag entry point: only after departure (the service re-checks this and the one-open-report rule). *@
-                            @if (Model.HasDeparted && Model.Status == SkyBook.Web.Models.Entities.BookingStatus.Confirmed)
-                            {
-                                <a asp-controller="LostBags" asp-action="Create" asp-route-bagId="@bag.BagId" class="btn btn-link btn-sm px-0 text-danger">
-                                    <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>Report this bag lost
-                                </a>
-                            }
+                            @* SB-25: Report / Track / View recovery / Report again (the service re-checks the rule on create). *@
+                            <partial name="_BagReportAction" model="bag.ReportAction" />
                         </li>
                     }
                     </ul>

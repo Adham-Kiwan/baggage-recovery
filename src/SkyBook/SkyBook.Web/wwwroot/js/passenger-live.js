@@ -86,7 +86,12 @@
         container.querySelectorAll("form[data-preserve-input]").forEach(function (form) {
             const values = {};
             form.querySelectorAll('input:not([type="hidden"]), textarea, select').forEach(function (i) {
-                if (i.name && i.value) values[i.name] = i.value;
+                if (!i.name) return;
+                if (i.type === "radio" || i.type === "checkbox") {
+                    if (i.checked) values[i.name] = { checked: i.value }; // SB-26: remember which option, not its text
+                } else if (i.value) {
+                    values[i.name] = i.value;
+                }
             });
             saved[formKey(form)] = values;
         });
@@ -99,8 +104,18 @@
             const values = saved[formKey(form)];
             if (!values) return;
             Object.keys(values).forEach(function (name) {
+                const value = values[name];
+                if (typeof value === "object") {
+                    const option = Array.from(form.querySelectorAll('[name="' + CSS.escape(name) + '"]'))
+                        .find(function (i) { return i.value === value.checked; });
+                    if (option) {
+                        option.checked = true;
+                        option.dispatchEvent(new Event("change", { bubbles: true })); // e.g. re-show the address fields
+                    }
+                    return;
+                }
                 const input = form.querySelector('[name="' + CSS.escape(name) + '"]');
-                if (input && input.type !== "hidden") input.value = values[name];
+                if (input && input.type !== "hidden") input.value = value;
             });
         });
         openCollapses.forEach(function (id) {

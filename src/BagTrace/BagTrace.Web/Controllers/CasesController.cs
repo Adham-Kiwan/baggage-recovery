@@ -78,6 +78,11 @@ public class CasesController(ICaseService cases, UserManager<ApplicationUser> us
     public Task<IActionResult> Fulfill(Guid id, FulfillmentForm form, CancellationToken ct)
         => RecoverAsync(id, recovery.FulfillAsync, form, ct);
 
+    /// <summary>BT-21 (D-015): only a Manager/Admin may close a delivered case without the passenger's confirmation.</summary>
+    [HttpPost, ValidateAntiForgeryToken, Authorize(Roles = "Admin,Manager")]
+    public Task<IActionResult> CloseDelivery(Guid id, [Bind(Prefix = "CloseForm")] CloseDeliveryForm form, CancellationToken ct)
+        => RecoverAsync(id, recovery.CloseDeliveryAsync, form, ct);
+
     private async Task<IActionResult> RecoverAsync<T>(Guid id,
         Func<Guid, T, string, CancellationToken, Task<CaseStatusResult>> action, T form, CancellationToken ct)
     {

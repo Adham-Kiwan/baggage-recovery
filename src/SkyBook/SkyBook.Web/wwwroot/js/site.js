@@ -10,3 +10,12 @@ document.addEventListener("submit", function (e) {
         b.insertAdjacentText("beforeend", "…");
     });
 });
+
+// SB-26: the "pickup or delivery?" card shows the address fields only for home delivery. Delegated, so it keeps working
+// after the report page swaps in a fresh live fragment. Hidden fields are skipped by jQuery Validate (ignore ":hidden"),
+// and the server checks the address only when home delivery was chosen (RequiredIf).
+document.addEventListener("change", function (e) {
+    if (!e.target.classList || !e.target.classList.contains("js-collection-method")) return;
+    const fields = e.target.form && e.target.form.querySelector(".js-delivery-fields");
+    if (fields) fields.classList.toggle("d-none", e.target.value !== "HomeDelivery");
+});

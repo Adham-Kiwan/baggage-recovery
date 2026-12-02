@@ -101,7 +101,10 @@ builder.Services.AddRabbitMqMessaging<ApplicationDbContext>(builder.Configuratio
     .AddHandler<LostBagReportUpdated, LostBagReportUpdatedHandler>()
     .AddHandler<LostBagReportCancelled, LostBagReportCancelledHandler>()
     .AddHandler<VerificationAnswered, VerificationAnsweredHandler>()
-    .AddHandler<DeliveryPaymentCompleted, DeliveryPaymentCompletedHandler>();
+    .AddHandler<DeliveryPaymentCompleted, DeliveryPaymentCompletedHandler>()
+    .AddHandler<CollectionMethodChosen, CollectionMethodChosenHandler>()
+    .AddHandler<DeliveryReceiptConfirmed, DeliveryReceiptConfirmedHandler>()
+    .AddHandler<DeliveryProblemReported, DeliveryProblemReportedHandler>();
 
 // ---- Health checks: database + RabbitMQ (rabbitmq check is added by AddRabbitMqMessaging) ----
 builder.Services.AddHealthChecks().AddDbContextCheck<ApplicationDbContext>("database");

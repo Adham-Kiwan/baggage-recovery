@@ -1,5 +1,45 @@
 # SkyBook session log (newest first)
 
+## 2026-12-02 · Joint review follow-ups (SH-20, SB-25, SB-26, SB-27) · done
+- **Branch:** `feature/general-project-fix` (one commit per task; BT-20/21 on the same branch, see D-017).
+- **Why:** Codex reviewed both apps on Hassan's laptop. We implemented 1, 2, 4, 5, 6 and skipped 3 (free standard / paid express delivery):
+  pickup stays free, home delivery stays paid through FakePay.
+- **Changed:**
+  - SH-20: `Contracts/Enums.cs` (`CollectionMethod`), `Events/FromSkyBook/SkyBookEvents.cs` (`CollectionMethodChosen`, `DeliveryReceiptConfirmed`,
+    `DeliveryProblemReported`), catalogue rows 12–14, D-014…D-017, integration guide (sections 1, 3, 4, IC-3).
+  - SB-25: `LostReportRules` (`MostRelevant`, `ReportStateOf`, new `WhyCannotReport`, ReadyForPickup cancel wording), repository
+    `GetReportSummariesForBagsAsync` (replaces `GetBagIdsWithOpenReportAsync`), `BagReportState`/`BagReportActionViewModel`,
+    `Views/Shared/_BagReportAction.cshtml` used by `Trips/Details` and `LostBags/ChooseBag`.
+  - SB-26: `LostBagReport.CollectionMethod/CollectionChosenAtUtc` (migration `AddCollectionChoice`), `ChooseCollectionAsync` + POST
+    `LostBags/ChooseCollection`, `_ReportCollection.cshtml`, `Validation/RequiredIfAttribute.cs` + `requiredif` adapter, `site.js` address
+    toggle, `passenger-live.js` keeps radio choices on live refresh, pay form without address (`PaymentService` copies it from the report),
+    choice-aware hints / "action needed" pill, admin report shows the choice.
+  - SB-27: `ReceiptConfirmedAtUtc`, `DeliveryProblemReportedAtUtc`, `DeliveryProblemDescription` (migration `AddDeliveryReceipt`),
+    `ConfirmReceiptAsync`/`ReportDeliveryProblemAsync` + POSTs, `_ReportReceipt.cshtml`, open problem cleared in `ApplyStatusChangeAsync`.
+- **How to test (full stack):** report SB100001 → BagTrace match/ask → answer → verify → the report page asks "How do you want to get your bag
+  back?". Pickup: BagTrace shows the choice, only "Mark ready for airport pickup" → confirm at desk → Closed(PickedUp) → the trip page shows
+  "View recovery details". Delivery: give an address → BagTrace shows it above the quote form → quote → pay (address not asked again) →
+  dispatch → deliver → "Did you receive your bag?" → confirm (case closes) or report a problem (staff re-dispatch).
+
+### Verification (2026-12-02, fresh `docker compose -p brtest` stack, scripted HTTP + headless browser)
+| Task | Criterion | Result |
+|---|---|---|
+| SB-25 | Report / Track / Report again (after cancel) / View recovery details; direct GET for a recovered bag refused | ✅ |
+| SB-26 | Choice card at Verified; delivery without address refused (server and client); second choice refused; quote card shows "Deliver to", no address input; FakePay carries the chosen address to BagTrace; pickup choice → no quote | ✅ |
+| SB-26 | Live refresh (real SignalR push) keeps the selected radio, the typed address and the visible fields | ✅ |
+| SB-27 | Receipt card at Delivered; short problem refused; problem → second problem refused; re-dispatch clears it; confirm → Closed(Delivered); manager close note shown | ✅ |
+| All | 55/55 scripted checks, DLQs empty, no app errors; migrations applied to the existing dev DB | ✅ |
+
+### Defense notes
+- **Why the choice is a message, not a new status:** the status stays `Verified` until staff act, so no enum value was added that the other
+  app would have to learn; `CollectionMethodChosen` is purely additive and rides the existing `lostreport.#` binding.
+- **Why the address comes before the quote:** staff price the delivery and estimate the arrival for the real destination; FakePay then copies
+  that same address, so `DeliveryPaymentCompleted` didn't change.
+- **Why SkyBook doesn't close the report itself on "I received it":** BagTrace owns closing a case (it frees the found bag); the passenger's
+  click is a request, and SkyBook becomes `Closed` only when `LostReportClosed` arrives, so both apps can't disagree.
+- **Why SB-25 needs no migration:** the rule "no new report after Closed/Rejected" is checked in the service; a closed report never reopens,
+  and the existing filtered unique index still blocks two open reports from a double click.
+
 ## 2026-11-22 · M5 Polish (SB-19, SB-20, SB-21) · done
 - **Branch:** `feature/skybook-m5`.
 - **Changed:**
