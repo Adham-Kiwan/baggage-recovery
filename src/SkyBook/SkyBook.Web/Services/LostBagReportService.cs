@@ -154,7 +154,7 @@ public class LostBagReportService(
     public async Task<List<ReportableBagViewModel>> GetReportableBagsAsync(string userId, CancellationToken ct = default)
     {
         var bags = await reports.ListBagsForUserAsync(userId, ct);
-        var withOpenReport = await reports.GetBagIdsWithOpenReportAsync(bags.Select(b => b.Id), ct);
+        var bagReports = await reports.GetReportSummariesForBagsAsync(bags.Select(b => b.Id), ct);
         var now = DateTime.UtcNow;
 
         return bags.Select(b => new ReportableBagViewModel
@@ -167,7 +167,7 @@ public class LostBagReportService(
             FlightNumber = b.Booking!.Flight!.FlightNumber,
             Route = $"{b.Booking.Flight.Origin} → {b.Booking.Flight.Destination}",
             DepartureUtc = b.Booking.Flight.DepartureUtc,
-            BlockedReason = LostReportRules.WhyCannotReport(b, withOpenReport.Contains(b.Id), now)
+            ReportAction = BuildReportAction(b, bagReports.GetValueOrDefault(b.Id), now)
         }).ToList();
     }
 
@@ -490,9 +490,18 @@ public class LostBagReportService(
 
     private async Task<string?> WhyCannotReportAsync(CheckedBag bag, CancellationToken ct)
     {
-        var open = await reports.GetBagIdsWithOpenReportAsync([bag.Id], ct);
-        return LostReportRules.WhyCannotReport(bag, open.Contains(bag.Id), DateTime.UtcNow);
+        var bagReports = await reports.GetReportSummariesForBagsAsync([bag.Id], ct);
+        return LostReportRules.WhyCannotReport(bag, bagReports.GetValueOrDefault(bag.Id), DateTime.UtcNow);
     }
+
+    /// <summary>SB-25: one place that turns a bag + its most relevant report into the action shown for it (also used by trips).</summary>
+    public static BagReportActionViewModel BuildReportAction(CheckedBag bag, BagReportSummary? report, DateTime nowUtc) => new()
+    {
+        BagId = bag.Id,
+        State = LostReportRules.ReportStateOf(report),
+        ReportId = report?.ReportId,
+        BlockedReason = LostReportRules.WhyCannotReport(bag, report, nowUtc)
+    };
 
     /// <summary>
     /// SaveChanges with the RowVersion check: if a BagTrace status message changed the report between our read and our

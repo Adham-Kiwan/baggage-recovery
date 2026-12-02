@@ -42,16 +42,8 @@ else
                         }
                         <div class="small text-muted">@(bag.DepartureUtc <= DateTime.UtcNow ? "Departed" : "Departs") @bag.DepartureUtc.ToString("dd MMM yyyy HH:mm") UTC</div>
                         <div class="mt-auto pt-3">
-                            @if (bag.CanReport)
-                            {
-                                <a asp-action="Create" asp-route-bagId="@bag.BagId" class="btn btn-primary btn-sm">
-                                    <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>Report this bag lost
-                                </a>
-                            }
-                            else
-                            {
-                                <div class="small text-muted"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>@bag.BlockedReason</div>
-                            }
+                            <partial name="_BagReportAction" model="bag.ReportAction"
+                                     view-data='new ViewDataDictionary(ViewData) { ["Prominent"] = true, ["ShowBlockedReason"] = true }' />
                         </div>
                     </div>
                 </div>

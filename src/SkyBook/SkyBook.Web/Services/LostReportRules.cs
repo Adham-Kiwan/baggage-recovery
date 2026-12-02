@@ -1,5 +1,7 @@
 using BaggageRecovery.Contracts;
 using SkyBook.Web.Models.Entities;
+using SkyBook.Web.Models.ViewModels;
+using SkyBook.Web.Repositories;
 
 namespace SkyBook.Web.Services;
 
@@ -28,7 +30,7 @@ public static class LostReportRules
         LostReportStatus.AwaitingPayment
     };
 
-    /// <summary>Final states: nothing changes any more, and a new report may be filed for the same bag.</summary>
+    /// <summary>Final states: nothing changes any more. Only after Cancelled may the same bag be reported again (SB-25).</summary>
     public static readonly IReadOnlySet<LostReportStatus> FinalStatuses = new HashSet<LostReportStatus>
     {
         LostReportStatus.Closed,
@@ -43,15 +45,46 @@ public static class LostReportRules
     public static bool CanEdit(LostReportStatus status) => EditableStatuses.Contains(status);
     public static bool CanCancel(LostReportStatus status) => CancellableStatuses.Contains(status);
 
-    /// <summary>Returns null when this bag may be reported lost, otherwise the reason it can't.</summary>
-    public static string? WhyCannotReport(CheckedBag bag, bool hasOpenReport, DateTime nowUtc)
+    // ---- SB-25: which action a bag offers (D-016) ----
+
+    /// <summary>
+    /// The report that decides what the passenger may do with a bag: the open report if there is one, otherwise the newest
+    /// report that was not cancelled (a closed/rejected case is the bag's final outcome), otherwise the newest cancelled one.
+    /// </summary>
+    public static BagReportSummary? MostRelevant(IEnumerable<BagReportSummary> reportsOfOneBag)
+    {
+        var list = reportsOfOneBag.OrderByDescending(r => r.CreatedAtUtc).ToList();
+        return list.FirstOrDefault(r => IsOpen(r.Status))
+            ?? list.FirstOrDefault(r => r.Status != LostReportStatus.Cancelled)
+            ?? list.FirstOrDefault();
+    }
+
+    public static BagReportState ReportStateOf(BagReportSummary? report) => report switch
+    {
+        null => BagReportState.None,
+        { Status: var s } when IsOpen(s) => BagReportState.Open,
+        { Status: LostReportStatus.Cancelled } => BagReportState.CancelledCanReportAgain,
+        { Status: LostReportStatus.Closed, Resolution: ReportResolution.Delivered or ReportResolution.PickedUp } => BagReportState.Recovered,
+        _ => BagReportState.ClosedOther
+    };
+
+    /// <summary>
+    /// Returns null when this bag may be reported lost now, otherwise the reason it can't. A bag has one lifetime case:
+    /// it can only be reported again after the passenger cancelled their report (D-016).
+    /// </summary>
+    public static string? WhyCannotReport(CheckedBag bag, BagReportSummary? mostRelevantReport, DateTime nowUtc)
     {
         var booking = bag.Booking!;
         if (booking.Status != BookingStatus.Confirmed) return "This booking was cancelled.";
         if (booking.Flight!.DepartureUtc > nowUtc)
             return "You can report a bag lost once its flight has departed (until then it is still at check-in).";
-        if (hasOpenReport) return $"Bag {bag.TagNumber} already has an open report. You can follow or edit it on the Lost Bags page.";
-        return null;
+        return ReportStateOf(mostRelevantReport) switch
+        {
+            BagReportState.Open => $"Bag {bag.TagNumber} already has an open report. You can follow it on the Lost Bags page.",
+            BagReportState.Recovered => $"Bag {bag.TagNumber} was already recovered and its case is closed.",
+            BagReportState.ClosedOther => $"The case for bag {bag.TagNumber} is closed, so it can't be reported again. Please contact SkyBook support.",
+            _ => null
+        };
     }
 
     /// <summary>SB-14: questions can be answered while the report is open (a closed report is read-only).</summary>
@@ -119,9 +152,13 @@ public static class LostReportRules
             ? "This report is closed and can no longer be changed."
             : "Staff have already verified your bag, so the details can no longer be changed.";
 
-    public static string? WhyCannotCancel(LostReportStatus status) => CanCancel(status)
-        ? null
-        : FinalStatuses.Contains(status)
-            ? "This report is already closed."
-            : "Delivery has already been paid for, so the report can't be cancelled online. Please contact SkyBook support.";
+    public static string? WhyCannotCancel(LostReportStatus status) => status switch
+    {
+        _ when CanCancel(status) => null,
+        _ when FinalStatuses.Contains(status) => "This report is already closed.",
+        // Not paid, but the bag is already waiting at the desk: the airport team handles a withdrawal from here.
+        LostReportStatus.ReadyForPickup =>
+            "Your bag is waiting for you at the airport desk, so the report can't be cancelled online. Please contact SkyBook support.",
+        _ => "Delivery has already been paid for, so the report can't be cancelled online. Please contact SkyBook support."
+    };
 }

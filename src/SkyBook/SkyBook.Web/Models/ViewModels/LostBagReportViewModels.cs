@@ -68,9 +68,8 @@ public class ReportableBagViewModel
     public string Route { get; init; } = "";
     public DateTime DepartureUtc { get; init; }
 
-    /// <summary>Why this bag can't be reported now (null = it can).</summary>
-    public string? BlockedReason { get; init; }
-    public bool CanReport => BlockedReason is null;
+    /// <summary>SB-25: Report / Track / View recovery / Report again, or why the bag can't be reported now.</summary>
+    public BagReportActionViewModel ReportAction { get; init; } = new();
 }
 
 /// <summary>One row of "Lost Bags" (SB-11).</summary>
