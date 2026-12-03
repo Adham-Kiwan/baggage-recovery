@@ -1,5 +1,20 @@
 # Shared session log (newest first)
 
+## 2026-12-04 · SH-13 Architecture diagram + SH-14 Final documentation · done
+- **Branch:** `shared/sh-13-14-public-readme` (by Adham, needs Hassan's review). Includes SB-22.
+- **Changed:** `README.md` rewritten for public visitors; new `docs/images/` (6 screenshots); progress files.
+  The team workflow section was removed from the README; it is still in `CLAUDE.md` and `docs/progress/README.md`.
+- **How to test:** follow "Run it locally" and "Try it" in the README.
+- **Verified 2026-12-04** on a throwaway Docker stack: both apps healthy, demo logins work, `FB-001` is the top match (100/100), the ownership
+  question appears without a refresh. With BagTrace stopped, the answer waited in `bagtrace.inbox` and arrived after the restart.
+  The full flow (report → verify → pay → deliver → closed) was run with `dotnet run`, not in Docker.
+- **Defense notes:**
+  - The apps share only messages. If BagTrace is down, SkyBook keeps working because the durable queue holds its messages.
+  - The outbox saves the message in the same transaction as the data, so a crash between saving and publishing loses nothing.
+  - Delivery is at least once, so a message can arrive twice. The stored `MessageId` makes the second one harmless.
+  - Failed messages retry 3 times, 10 s apart, then go to the dead-letter queue so they don't block the others.
+- **Next / open issues:** SH-21 (BagTrace SQL password, Hassan); choose a license together; IC-1 to IC-4 and SH-15 are still open.
+
 ## 2026-11-22 · SH-19 SkyBook hand-over guide + RabbitMQ test scripts · done
 - **Branch:** `shared/sh-19-skybook-handover-guide` (by Adham, needs Hassan's review).
 - **Changed:** new `docs/skybook-integration-guide.md`; new `tools/rabbit/{_api,publish,peek,move_dlq}.py`; `README.md` (link); `SHARED.md` (SH-19).

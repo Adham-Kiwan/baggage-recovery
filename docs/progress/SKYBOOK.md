@@ -110,4 +110,5 @@ Owner: Adham Kiwan. Only SkyBook sessions edit this file. Format: see `docs/prog
   - Notes: done 2026-12-02. `_ReportReceipt`, `ConfirmReceiptAsync`/`ReportDeliveryProblemAsync`. Migration `AddDeliveryReceipt`. Verified in IC-5.
 
 ## M6 · Delivery
-- [ ] **SB-22** SkyBook screenshots + feature list for the final docs (feeds SH-14)
+- [x] **SB-22** SkyBook screenshots + feature list for the final docs (feeds SH-14)
+  - Notes: done 2026-12-04. Three screenshots in `docs/images/skybook-*.png`; feature list in `README.md`.

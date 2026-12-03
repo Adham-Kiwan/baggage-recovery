@@ -74,7 +74,12 @@ Edited only through `shared/*` branches merged by PR. See `docs/progress/README.
 ## M6 · Delivery
 - [x] **SH-12** Persist data-protection keys in both apps (a shared volume or DB) so logins survive container rebuilds
   - Notes (2026-11-29). SkyBook's login survived a rebuild and recreation on 2026-11-22 using `skybook-keys` (D-013). BagTrace uses its own application name and `bagtrace-keys` volume. On `shared/bagtrace-docker-persistence`, the original Staff cookie opened the saved record after forced BagTrace container recreation, and the key ring hash matched before and after.
-- [ ] **SH-13** Architecture diagram (`docs/architecture.png` or mermaid in README)
-- [ ] **SH-14** Final documentation: features list, screenshots of both apps, setup steps, updated message catalogue
+- [x] **SH-13** Architecture diagram (`docs/architecture.png` or mermaid in README)
+  - Notes: done 2026-12-04. Two mermaid diagrams in `README.md` (architecture and recovery flow), rendered with mermaid 11 to check them.
+- [x] **SH-14** Final documentation: features list, screenshots of both apps, setup steps, updated message catalogue
+  - Notes: done 2026-12-04. Public README with features, screenshots (`docs/images/`) and setup steps tested on a fresh Docker stack.
+    The catalogue's routing keys match the code, so it needed no change. Needs Hassan's review.
 - [ ] **SH-15** Demo script (3–5 min) rehearsed: full round trip + offline app + DLQ, and each student can explain both apps
 - [ ] **SH-16** (Optional bonus) xUnit tests: matching engine, idempotent consumer, outbox publisher
+- [ ] **SH-21** `dotnet run` for BagTrace fails without an override: the SQL password in its `appsettings.Development.json` is empty (Hassan)
+  - Accept: BagTrace starts with plain `dotnet run` against the Compose SQL Server, or Hassan confirms the override stays; README matches.
