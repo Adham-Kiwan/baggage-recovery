@@ -1,5 +1,11 @@
 # SkyBook session log (newest first)
 
+## 2026-12-04 · SB-22 SkyBook screenshots + feature list · done
+- **Changed:** `docs/images/skybook-{home,tracking,payment}.png`, feature list in `README.md`. No app code changed.
+- **How to test:** open `README.md` on GitHub and check that the images load.
+- **Defense notes:** see SH-13/SH-14 in `log/shared.md` (same branch).
+- **Next / open issues:** no SkyBook tasks left; remaining work is in `SHARED.md`.
+
 ## 2026-12-02 · Joint review follow-ups (SH-20, SB-25, SB-26, SB-27) · done
 - **Branch:** `feature/general-project-fix` (one commit per task; BT-20/21 on the same branch, see D-017).
 - **Why:** Codex reviewed both apps on Hassan's laptop. We implemented 1, 2, 4, 5, 6 and skipped 3 (free standard / paid express delivery):
